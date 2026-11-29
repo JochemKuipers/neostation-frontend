@@ -46,6 +46,7 @@ import 'package:neostation/utils/app_shortcuts.dart';
 import 'package:neostation/utils/custom_scroll_behavior.dart';
 import 'package:neostation/utils/desktop_window_focus.dart';
 import 'package:neostation/utils/display_metrics_log.dart';
+import 'package:neostation/utils/game_mode.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:neostation/l10n/app_locale.dart';
 import 'package:neostation/themes/anta_text_theme.dart';
@@ -288,8 +289,10 @@ Future<void> _logPreviousExitReason(LoggerService log) async {
   }
 }
 
-void main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  GameMode.apply(args, envValue: Platform.environment['NEOOS_GAME_MODE']);
 
   // Render immediately. Cold boots can wait for removable storage before the
   // database opens, and without this lightweight root Android shows only a
@@ -330,38 +333,53 @@ void main() async {
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     final window = WindowManager.instance.getCurrent();
 
-    window?.minimumSize = const Size(640, 480).toNative();
-    window?.setSize(const Size(1280, 720).toNative(), false);
-    window?.isAlwaysOnTop = false;
-    window?.isVisibleInTaskbar = true;
-    window?.show();
-    window?.focus();
-
-    // Load the fullscreen configuration.
-    bool isFullscreen = true;
-    try {
-      final config = await ConfigRepository.getUserConfig();
-      if (config != null && config['is_fullscreen'] != null) {
-        isFullscreen = config['is_fullscreen'] == 1;
-      }
-    } catch (e) {
-      LoggerService.instance.w('Error loading fullscreen config: $e');
-    }
-
-    if (isFullscreen) {
+    if (GameMode.enabled) {
+      // Embedded gamescope client: force fullscreen, skip desktop window chrome.
+      window?.isAlwaysOnTop = false;
+      window?.isVisibleInTaskbar = false;
+      window?.show();
+      window?.focus();
       if (Platform.isWindows || Platform.isLinux) {
         FullScreenWindow.setFullScreen(true);
       } else if (Platform.isMacOS) {
         window?.isFullScreen = true;
       }
       FullscreenNotifier().notifyFullscreenChanged(true);
+      log.i('Game Mode enabled (--game-mode / NEOOS_GAME_MODE)');
     } else {
-      if (Platform.isWindows || Platform.isLinux) {
-        FullScreenWindow.setFullScreen(false);
-      } else if (Platform.isMacOS) {
-        window?.isFullScreen = false;
+      window?.minimumSize = const Size(640, 480).toNative();
+      window?.setSize(const Size(1280, 720).toNative(), false);
+      window?.isAlwaysOnTop = false;
+      window?.isVisibleInTaskbar = true;
+      window?.show();
+      window?.focus();
+
+      // Load the fullscreen configuration.
+      bool isFullscreen = true;
+      try {
+        final config = await ConfigRepository.getUserConfig();
+        if (config != null && config['is_fullscreen'] != null) {
+          isFullscreen = config['is_fullscreen'] == 1;
+        }
+      } catch (e) {
+        LoggerService.instance.w('Error loading fullscreen config: $e');
       }
-      FullscreenNotifier().notifyFullscreenChanged(false);
+
+      if (isFullscreen) {
+        if (Platform.isWindows || Platform.isLinux) {
+          FullScreenWindow.setFullScreen(true);
+        } else if (Platform.isMacOS) {
+          window?.isFullScreen = true;
+        }
+        FullscreenNotifier().notifyFullscreenChanged(true);
+      } else {
+        if (Platform.isWindows || Platform.isLinux) {
+          FullScreenWindow.setFullScreen(false);
+        } else if (Platform.isMacOS) {
+          window?.isFullScreen = false;
+        }
+        FullscreenNotifier().notifyFullscreenChanged(false);
+      }
     }
 
     // Gamepad input follows window focus from here on. Must come after the
