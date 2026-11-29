@@ -10,7 +10,7 @@ import 'package:neostation/utils/save_changed_here.dart';
 import 'package:neostation/models/neo_sync_models.dart';
 import 'package:neostation/models/sync_models.dart';
 import 'package:neostation/utils/app_config.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:crypto/crypto.dart';
 import 'package:neostation/services/credential_store.dart';
 import 'package:neostation/services/neosync/neosync_http.dart';

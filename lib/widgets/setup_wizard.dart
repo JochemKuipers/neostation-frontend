@@ -4,7 +4,7 @@ import 'package:neostation/widgets/wizard_frame.dart';
 import 'package:neostation/widgets/wizard_language_picker.dart';
 import 'package:neostation/services/startup_language.dart';
 import 'package:neostation/widgets/west_button_glyph.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';

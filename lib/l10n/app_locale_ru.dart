@@ -198,7 +198,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.neoglassBlur: 'Размытие стекла',
   AppLocale.neoglassBlurSubtitle: 'Сила размытия: Выкл, 1 или 2',
   AppLocale.neoglassBlurOff: 'Выкл',
-  AppLocale.neoglassBlurGpuWarning: 'Включайте только на мощном GPU — на слабом железе матовое размытие может не оставаться плавным.',
+  AppLocale.neoglassBlurGpuWarning: 'Включайте только на мощном GPU - на слабом железе матовое размытие может не оставаться плавным.',
   AppLocale.neoglassTransparency: 'Прозрачность стекла',
   AppLocale.neoglassTransparencySubtitle:
       '0 = без прозрачности, 30 = 50% прозрачности',
@@ -210,7 +210,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.importTheme: 'Импорт темы',
   AppLocale.importThemeSuccess: 'Тема «%s» импортирована',
   AppLocale.importThemeExists: 'Тема «%s» уже импортирована',
-  AppLocale.importThemeError: 'Не удалось импортировать тему — неверный файл',
+  AppLocale.importThemeError: 'Не удалось импортировать тему - неверный файл',
   AppLocale.deleteThemeTitle: 'Удалить тему?',
   AppLocale.deleteThemeConfirm: 'Удалить импортированную тему «%s»?',
 
@@ -323,7 +323,7 @@ const Map<String, dynamic> appLocaleRu = {
       'Показывать состояние облачной синхронизации рядом с выбранной игрой',
   AppLocale.raMatchOnStartup: 'Сопоставлять достижения при запуске',
   AppLocale.raMatchOnStartupSubtitle: 'Сопоставляет новые ROM после стартового сканирования. Для всей библиотеки сначала запустите «Сопоставить игры RetroAchievements» в разделе «Инструменты».',
-  AppLocale.raMatchOnStartupBacklogWarning: '{count} игр ещё ни разу не проверялись. Сопоставление их всех при следующем запуске может занять несколько минут. Вместо этого запустите «Сопоставить игры RetroAchievements» в разделе «Инструменты» — с видимым прогрессом.',
+  AppLocale.raMatchOnStartupBacklogWarning: '{count} игр ещё ни разу не проверялись. Сопоставление их всех при следующем запуске может занять несколько минут. Вместо этого запустите «Сопоставить игры RetroAchievements» в разделе «Инструменты» - с видимым прогрессом.',
   AppLocale.raMatchNotificationTitle: 'RetroAchievements',
   AppLocale.raMatchProgressBusy: 'Сопоставление RetroAchievements...',
   AppLocale.raMatchProgressCounted:
@@ -336,14 +336,14 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.permissionDisabled: 'Разрешение отклонено',
   AppLocale.allFilesAccessSubtitle:
       'Требуется для конфигурации RetroArch и синхронизации сохранений',
-  AppLocale.defaultLauncherSubtitle: 'NeoStation — ваш лаунчер по умолчанию',
-  AppLocale.isDefaultLauncher: 'NeoStation — ваш лаунчер по умолчанию',
+  AppLocale.defaultLauncherSubtitle: 'NeoStation - ваш лаунчер по умолчанию',
+  AppLocale.isDefaultLauncher: 'NeoStation - ваш лаунчер по умолчанию',
   AppLocale.setAsDefaultLauncher: 'Установить NeoStation как домашний экран',
   AppLocale.disableSecondaryScreen: 'Отключить на втором экране',
   AppLocale.disableSecondaryScreenSub:
       'Выключает приложение на втором мониторе',
   AppLocale.swapScreens: 'Поменять экраны местами',
-  AppLocale.swapScreensSub: 'Показывает NeoStation на нижнем экране, а Now Playing и док — на верхнем',
+  AppLocale.swapScreensSub: 'Показывает NeoStation на нижнем экране, а Now Playing и док - на верхнем',
   AppLocale.controllerHintTapGame:
       'Коснитесь экрана игры, чтобы вернуть ей управление с контроллера',
   AppLocale.bartopShutdown: 'Выключение BarTOP при выходе',
@@ -386,7 +386,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.organizeMultiDiscNoRomFoldersConfigured: 'Папки ROM не настроены.',
   AppLocale.organizeMultiDiscSkippedSuffix:
       ' (пропущено путей к папкам: {count})',
-  AppLocale.organizeMultiDiscDone: 'Готово: организовано наборов — {groups}, перемещено файлов — {files}, создано плейлистов — {playlists}{skipped}.',
+  AppLocale.organizeMultiDiscDone: 'Готово: организовано наборов - {groups}, перемещено файлов - {files}, создано плейлистов - {playlists}{skipped}.',
   AppLocale.organizeMultiDiscNoSetsFound:
       'Многодисковые наборы для организации не найдены{skipped}.',
   AppLocale.organizeMultiDiscFailed:
@@ -424,13 +424,13 @@ const Map<String, dynamic> appLocaleRu = {
       'Сопоставить локальные ROM с сервером RomM и связать их',
   AppLocale.rommLinkLibraryWarning: 'Действие обходит каждую платформу на вашем сервере RomM и связывает распознанные локальные ROM.\n\nСвязанные игры становятся доступны для синхронизации сохранений, поэтому их сохранения начнут выгружаться в RomM. На большой библиотеке это может занять несколько минут.',
   AppLocale.rommLinkLibraryPreparing: 'Подготовка…',
-  AppLocale.rommLinkLibraryProgress: '{done} из {total} — {system}',
+  AppLocale.rommLinkLibraryProgress: '{done} из {total} - {system}',
   AppLocale.rommLinkLibraryDone: 'Связано игр: {count}',
   AppLocale.rommLinkLibraryNothingToDo: 'Нечего связывать',
   AppLocale.rommLinkLibraryFailed: 'Не удалось связать',
   AppLocale.rommLinkLibraryUnavailable: 'Сейчас недоступно',
   AppLocale.rommLinkLibraryStoppedEarly:
-      'Остановлено досрочно — связано игр: {count}',
+      'Остановлено досрочно - связано игр: {count}',
   AppLocale.rommLinkLibraryPartial:
       'Связано игр: {count}. Не удалось прочитать систем: {failed}',
   AppLocale.rematchAchievementsSubtitle: 'Проверяет всю библиотеку на наличие наборов достижений, а не по одной игре',
@@ -440,10 +440,10 @@ const Map<String, dynamic> appLocaleRu = {
       'Проверка игр, для которых уже есть хеш...',
   AppLocale.rematchAchievementsHashing: 'Сопоставление {done} из {total}',
   AppLocale.rematchAchievementsDone:
-      'Готово: сопоставлено игр — {matched}, впервые опознано — {hashed}.',
+      'Готово: сопоставлено игр - {matched}, впервые опознано - {hashed}.',
   AppLocale.rematchAchievementsNothingToDo:
       'Все поддерживаемые игры уже проверены.',
-  AppLocale.rematchAchievementsPaused: 'Приостановлено: сопоставлено игр — {matched}. Запустите ещё раз, чтобы продолжить.',
+  AppLocale.rematchAchievementsPaused: 'Приостановлено: сопоставлено игр - {matched}. Запустите ещё раз, чтобы продолжить.',
   AppLocale.rematchAchievementsFailed:
       'Не удалось сопоставить игры RetroAchievements: {error}',
   AppLocale.raOpenPage: 'Открыть страницу',
@@ -577,7 +577,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.noOnlineSavesFound: 'Облачные сохранения не найдены',
   AppLocale.whatIsNeoSync: 'Что такое NeoSync Cloud?',
   AppLocale.neoSyncDescription:
-      'NeoSync — ваш единый облачный помощник для NeoStation.',
+      'NeoSync - ваш единый облачный помощник для NeoStation.',
   AppLocale.crossPlatform: 'Мультиплатформенность',
   AppLocale.crossPlatformDesc:
       'Продолжайте игру там, где остановились, на любом устройстве.',
@@ -900,9 +900,9 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.cancelScan: 'Отмена',
   AppLocale.progress: 'Прогресс',
   AppLocale.raLogin: 'Вход в RetroAchievements',
-  AppLocale.raOfflineBanner: 'Не в сети — показаны последние синхронизированные достижения. Повторная попытка…',
+  AppLocale.raOfflineBanner: 'Не в сети - показаны последние синхронизированные достижения. Повторная попытка…',
   AppLocale.raWhatIs: 'Что такое RetroAchievements?',
-  AppLocale.raDescription: 'RetroAchievements — это сообщество, добавляющее достижения в классические игры.',
+  AppLocale.raDescription: 'RetroAchievements - это сообщество, добавляющее достижения в классические игры.',
   AppLocale.raEarnPoints: 'Зарабатывайте «хардкорные» очки и хвастайтесь ими',
   AppLocale.raGlobalLeaderboards: 'Таблицы лидеров по играм и личное место',
   AppLocale.raGameplayHistory: 'Недавние игры и прогресс достижений',
@@ -946,14 +946,14 @@ const Map<String, dynamic> appLocaleRu = {
       'Дневная квота ScreenScraper исчерпана. Попробуйте завтра.',
   AppLocale.screenScraperConnectionError: 'Не удалось подключиться к ScreenScraper. Проверьте подключение к интернету и повторите попытку.',
   AppLocale.whatIsScreenScraper: 'Что такое ScreenScraper?',
-  AppLocale.screenScraperDescription: 'ScreenScraper — это совместная база данных с метаданными и обложками игр.',
+  AppLocale.screenScraperDescription: 'ScreenScraper - это совместная база данных с метаданными и обложками игр.',
   AppLocale.automaticMetadataMedia: 'Автоматические метаданные и медиа',
   AppLocale.massiveDatabase: 'Огромная база данных сообщества',
   AppLocale.requiresFreeAccount: 'Требуется бесплатный аккаунт',
   AppLocale.paste: 'Вставить',
   AppLocale.recommended: 'РЕКОМЕНДУЕМ',
   AppLocale.chooseMetadataProvider: 'Выберите источник метаданных',
-  AppLocale.chooseMetadataProviderSub: 'Откуда NeoStation берёт описания, обложки и видео игр. Источник можно сменить позже — уже собранные данные сохранятся.',
+  AppLocale.chooseMetadataProviderSub: 'Откуда NeoStation берёт описания, обложки и видео игр. Источник можно сменить позже - уже собранные данные сохранятся.',
   AppLocale.neoAssetsTagline: 'Собственный каталог игр NeoStation',
   AppLocale.neoAssetsConnect: 'Использовать NeoAssets',
   AppLocale.screenScraperTagline: 'База данных сообщества (screenscraper.fr)',
@@ -1024,11 +1024,11 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.romsLabel: '{count} ROM',
   AppLocale.welcomeNeoStation: 'Добро пожаловать в NeoStation!',
   AppLocale.osFirstbootWelcomeTitle: 'Welcome to NeoOS',
-  AppLocale.osFirstbootWelcomeBody: 'Let\'s set up your handheld — language, network, and a password. Fully gamepad-friendly.',
+  AppLocale.osFirstbootWelcomeBody: 'Let\'s set up your handheld - language, network, and a password. Fully gamepad-friendly.',
   AppLocale.osFirstbootTimezoneTitle: 'Select your time zone',
-  AppLocale.osFirstbootWifiTitle: 'Connect to Wi‑Fi',
-  AppLocale.osFirstbootPickNetwork: 'Select a Wi‑Fi network',
-  AppLocale.osFirstbootWifiFailed: 'Could not connect to Wi‑Fi',
+  AppLocale.osFirstbootWifiTitle: 'Connect to Wi-Fi',
+  AppLocale.osFirstbootPickNetwork: 'Select a Wi-Fi network',
+  AppLocale.osFirstbootWifiFailed: 'Could not connect to Wi-Fi',
   AppLocale.osFirstbootPasswordTitle: 'Create a device password',
   AppLocale.osFirstbootPasswordConfirm: 'Confirm password',
   AppLocale.osFirstbootPasswordMismatch: 'Passwords must match',
@@ -1038,8 +1038,8 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.osFirstbootStorageBody: 'Tip: keep retro ROMs on the SD card and Windows game prefixes on internal storage. Change anytime in Settings.',
   AppLocale.osFirstbootCompleteFailed: 'Could not finish first-time setup',
   AppLocale.neoosSystem: 'NeoOS System',
-  AppLocale.neoosSystemSubtitle: 'Handheld OS settings — network, session, remote, power',
-  AppLocale.neoosWifi: 'Wi‑Fi',
+  AppLocale.neoosSystemSubtitle: 'Handheld OS settings - network, session, remote, power',
+  AppLocale.neoosWifi: 'Wi-Fi',
   AppLocale.neoosWifiRefreshHint: 'Scan for networks',
   AppLocale.neoosWifiNone: 'No networks found',
   AppLocale.neoosWifiFound: '{count} networks nearby',
@@ -1055,7 +1055,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.neoosRemoteSsh: 'SSH',
   AppLocale.neoosRemoteDesktop: 'Desktop remote',
   AppLocale.neoosTailscale: 'Tailscale',
-  AppLocale.neoosRemoteOffDefault: 'Off by default — enable only if you need it',
+  AppLocale.neoosRemoteOffDefault: 'Off by default - enable only if you need it',
   AppLocale.neoosRemoteUpdated: 'Remote setting updated',
   AppLocale.neoosReboot: 'Restart',
   AppLocale.neoosRebootHint: 'Reboot the handheld',
@@ -1384,7 +1384,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.rommLibrary: 'Библиотека RomM',
   AppLocale.rommLogin: 'Вход в RomM',
   AppLocale.rommWhatIs: 'Что такое RomM?',
-  AppLocale.rommDescription: 'RomM — это самостоятельно размещаемый менеджер ROM. Подключитесь к своему серверу, чтобы просматривать библиотеку, скачивать игры прямо на это устройство и синхронизировать сохранения.',
+  AppLocale.rommDescription: 'RomM - это самостоятельно размещаемый менеджер ROM. Подключитесь к своему серверу, чтобы просматривать библиотеку, скачивать игры прямо на это устройство и синхронизировать сохранения.',
   AppLocale.rommInfoBrowse:
       'Просматривайте и скачивайте всю свою библиотеку игр',
   AppLocale.rommInfoSaveSync: 'Синхронизируйте сохранения между устройствами',
@@ -1398,7 +1398,7 @@ const Map<String, dynamic> appLocaleRu = {
   AppLocale.rommUseForSaveSync:
       'Использовать RomM для синхронизации сохранений',
   AppLocale.rommSaveSyncLabel: 'Синх. RomM',
-  AppLocale.rommSaveSyncActive: 'RomM — ваш сервис синхронизации сохранений',
+  AppLocale.rommSaveSyncActive: 'RomM - ваш сервис синхронизации сохранений',
   AppLocale.saveSyncHandledBy:
       'Синхронизацией сохранений занимается {provider}',
   AppLocale.saveSyncSingleProvider:
@@ -1650,7 +1650,7 @@ const Map<String, dynamic> appLocaleRu = {
       'Файлы для загрузки в NeoSync из {folder}: {count} ({size}).',
   AppLocale.customFolderUploadManyFiles: 'Это больше файлов, чем обычно бывает в папке сохранений. Проверьте, та ли это папка.',
   AppLocale.customFolderUploadLargeFiles:
-      'Файлы больше 64 MB: {count}, самый большой — {size}.',
+      'Файлы больше 64 MB: {count}, самый большой - {size}.',
   AppLocale.customFolderUploadOverQuota:
       'Это больше свободного места в NeoSync ({free}).',
   AppLocale.customFolderUploadStopped:

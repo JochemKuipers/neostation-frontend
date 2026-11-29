@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart'
     show PointerPanZoomStartEvent, PointerPanZoomUpdateEvent;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/constants/recent_card_sizes.dart';
 import 'package:neostation/l10n/app_locale.dart';
 import 'package:flutter_localization/flutter_localization.dart';

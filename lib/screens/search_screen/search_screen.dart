@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -38,6 +38,7 @@ import 'package:neostation/widgets/core_footer.dart';
 import 'package:neostation/widgets/neo_glass.dart';
 import 'package:neostation/widgets/custom_notification.dart';
 import 'package:neostation/widgets/launch_failure_dialog.dart';
+import 'package:neostation/widgets/osk/neo_osk_text_field.dart';
 import 'package:neostation/screens/game_screen/game_settings_dialog/romm_match_picker_dialog.dart';
 import 'package:neostation/screens/game_screen/my_games_list.dart';
 import 'package:neostation/utils/user_data_move_guard.dart';
@@ -1939,16 +1940,16 @@ class _SearchScreenState extends State<SearchScreen> {
           width: 2.r,
         ),
       ),
-      child: TextField(
+      child: NeoOskTextField(
         controller: _nameController,
         focusNode: _nameFocus,
         textInputAction: TextInputAction.done,
-        onTap: _focusNameField,
         onChanged: (_) {
           setState(_recompute);
           _scheduleRemoteSearch();
         },
         onSubmitted: (_) => _nameFocus.unfocus(),
+        onTap: _focusNameField,
         style: TextStyle(fontSize: 12.r),
         decoration: InputDecoration(
           hintText: AppLocale.searchNameHint.getString(context),

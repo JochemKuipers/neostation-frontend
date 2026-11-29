@@ -981,7 +981,7 @@ mixin AppLocale {
   static const String systemsDetected = 'systems_detected';
   static const String romsLabel = 'roms_label';
   static const String welcomeNeoStation = 'welcome_neostation';
-  // NeoOS OS firstboot (SteamOS-shaped OOBE) — only shown on NeoOS images.
+  // NeoOS OS firstboot (SteamOS-shaped OOBE) - only shown on NeoOS images.
   static const String osFirstbootWelcomeTitle = 'os_firstboot_welcome_title';
   static const String osFirstbootWelcomeBody = 'os_firstboot_welcome_body';
   static const String osFirstbootTimezoneTitle = 'os_firstboot_timezone_title';
@@ -1260,7 +1260,7 @@ mixin AppLocale {
   static const String emulatorNotConfigured = 'emulator_not_configured';
 
   // ---------------------------------------------------------------------------
-  // Games list — notifications & dialogs
+  // Games list - notifications & dialogs
   // ---------------------------------------------------------------------------
   static const String loopActivated = 'loop_activated';
   static const String loopDeactivated = 'loop_deactivated';
@@ -1980,12 +1980,12 @@ mixin AppLocale {
 /// Context-free [AppLocale] lookup for code that runs outside the widget
 /// tree (providers, services) and so has no [BuildContext] to call
 /// `getString` with. Resolves against whatever language `FlutterLocalization`
-/// currently holds — the platform language during startup, the app's saved
+/// currently holds - the platform language during startup, the app's saved
 /// language once `init` runs, and none at all in pure unit tests; widget code
 /// should keep using `AppLocale.<key>.getString(context)`.
 ///
 /// Falls back to English when no language is active or the language has no
-/// registered map, and to the key itself when neither map defines it — a
+/// registered map, and to the key itself when neither map defines it - a
 /// visible, greppy failure rather than a silent blank.
 extension AppLocaleContextFreeLookup on String {
   String getStringForCurrentLocale() {

@@ -1,6 +1,6 @@
 // "Neon Arcade": a cabinet at night. Near-black blue, cyan for the selection,
 // hot pink for the selected card and coin-slot yellow for the main action.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/themes/chrome_surface.dart';
 

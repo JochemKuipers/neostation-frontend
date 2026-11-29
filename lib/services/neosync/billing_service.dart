@@ -7,7 +7,7 @@ import 'package:neostation/services/logger_service.dart';
 import 'package:neostation/services/neosync/neosync_http.dart';
 import 'package:neostation/utils/app_config.dart';
 import 'package:neostation/utils/log_redaction.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Service responsible for managing subscriptions, billing sessions, and available plans.
 ///

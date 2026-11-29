@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'plan_farewell_modal.dart';
 import 'plan_welcome_modal.dart';

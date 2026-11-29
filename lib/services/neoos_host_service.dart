@@ -30,6 +30,22 @@ class NeoOsHostService {
   Future<Map<String, dynamic>?> applyTimezone(String timezone) =>
       _call('ApplyTimezone', {'timezone': timezone});
 
+  /// Full IANA list from `timedatectl list-timezones` (NeoOS host).
+  Future<List<String>> listTimezones() async {
+    final raw = await _callRaw('ListTimezones');
+    if (raw is List) {
+      return raw.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+    }
+    return const ['UTC'];
+  }
+
+  /// GeoIP timezone guess once Wi‑Fi/Ethernet is up.
+  Future<String?> detectTimezone() async {
+    final r = await _call('DetectTimezone');
+    final tz = r?['timezone']?.toString();
+    return (tz != null && tz.isNotEmpty) ? tz : null;
+  }
+
   Future<List<Map<String, dynamic>>> listWifi() async {
     final raw = await _callRaw('ListWifi');
     if (raw is List) {

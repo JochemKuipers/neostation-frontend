@@ -1,5 +1,5 @@
 import 'package:neostation/widgets/brand_logo.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The full-color NeoStation logo with a soft light band sweeping across it.
 ///

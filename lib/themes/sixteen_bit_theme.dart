@@ -4,7 +4,7 @@
 // and the four face buttons as accents: red (A) for the main action, blue (X)
 // for the selected card, green (Y) and yellow (B), the last two darkened
 // enough to read on the grey.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/themes/chrome_surface.dart';
 

@@ -1,6 +1,6 @@
 // "Sunset": a dusk sky. Deep purple grounds, a warm peach for text, orange for
 // the selection, pink for the selected card and teal for the main action.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/themes/chrome_surface.dart';
 

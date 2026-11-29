@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fades whichever edge of a list has content beyond it, as the header's sort
 /// menu does, so rows dissolve into the list's padding instead of being sliced

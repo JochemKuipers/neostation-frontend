@@ -1,7 +1,7 @@
 // "Matcha": green tea on a light ground. Pale tea grounds, a dark leaf green for
 // text and the selection, olive for the selected card and terracotta for the
 // main action.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/themes/chrome_surface.dart';
 

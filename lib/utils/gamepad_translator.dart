@@ -216,6 +216,17 @@ class GamepadEventTranslator {
           _isAndroid &&
           (key == 'keycode_button_l1' || key == 'keycode_button_r1');
 
+      // LINUX: joydev sticks are [-32767, 32767]. Normalize to [-1, 1] before
+      // press detection / nav thresholds (which expect ~0.5–0.65).
+      final isStickAxis =
+          inputType == GamepadInputType.leftStickX ||
+          inputType == GamepadInputType.leftStickY ||
+          inputType == GamepadInputType.rightStickX ||
+          inputType == GamepadInputType.rightStickY;
+      if (_isLinux && isStickAxis && eventType == KeyType.analog) {
+        value = (value / 32767.0).clamp(-1.0, 1.0);
+      }
+
       // LINUX: Invert Y-axis for analog sticks to follow standard conventions.
       if (_isLinux &&
           (inputType == GamepadInputType.leftStickY ||
@@ -797,6 +808,15 @@ class GamepadEventTranslator {
               return GamepadInputType.leftStickButton;
             case 'button-10':
               return GamepadInputType.rightStickButton;
+            // AYN Odin 2 (and similar): BTN_DPAD_* via joydev, no HAT axes.
+            case 'button-11':
+              return GamepadInputType.dpadUp;
+            case 'button-12':
+              return GamepadInputType.dpadDown;
+            case 'button-13':
+              return GamepadInputType.dpadLeft;
+            case 'button-14':
+              return GamepadInputType.dpadRight;
           }
         }
       } else {
@@ -925,8 +945,12 @@ class GamepadEventTranslator {
     }
 
     if (_isLinux) {
-      // Linux uses extreme values (32767) for directional pressure.
-      return value.abs() == 32767.0;
+      // Digital D-pad buttons are 0/1. Sticks are normalized to [-1, 1] above.
+      // (Hat axes still arrive as ±1 after joydev scaling in practice.)
+      if (isAnalog) {
+        return value.abs() > 0.5;
+      }
+      return value.abs() > 0.5;
     }
 
     // Default fallback: any non-zero value indicates input.

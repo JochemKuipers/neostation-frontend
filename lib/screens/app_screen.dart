@@ -1,6 +1,6 @@
 import 'package:neostation/providers/sqlite_database_provider.dart';
 import 'package:neostation/providers/retro_achievements_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:neostation/utils/gamepad_nav.dart';
 import 'package:neostation/utils/nav_tabs.dart';

@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:neostation/l10n/app_locale.dart';
 import 'package:neostation/services/logger_service.dart';
 import 'package:neostation/services/neoos_host_service.dart';
 import 'package:neostation/services/startup_language.dart';
+import 'package:neostation/services/game_service.dart' show GamepadNavigationManager;
 import 'package:neostation/utils/gamepad_nav.dart';
+import 'package:neostation/widgets/core_footer.dart';
+import 'package:neostation/widgets/osk/neo_osk_controller.dart';
+import 'package:neostation/widgets/osk/neo_osk_text_field.dart';
 import 'package:neostation/widgets/wizard_frame.dart';
 import 'package:neostation/widgets/wizard_language_picker.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +25,12 @@ class OsFirstbootWizard extends StatefulWidget {
 }
 
 class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
+  // Wi-Fi before timezone so we can geo-detect TZ once online.
   static const _steps = [
     'welcome',
     'language',
-    'timezone',
     'wifi',
+    'timezone',
     'password',
     'updates',
     'tailscale',
@@ -41,9 +46,17 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   final _wifiPassword = TextEditingController();
   final _userPassword = TextEditingController();
   final _userPasswordConfirm = TextEditingController();
+  final _timezoneFilter = TextEditingController();
+  final _timezoneScroll = ScrollController();
   List<Map<String, dynamic>> _networks = [];
   String? _selectedSsid;
+  String? _activeWifiSsid;
+  bool _wifiScanning = false;
+  /// When already associated, A may continue without reconnecting.
+  bool _keepCurrentWifi = false;
   String _timezone = 'UTC';
+  List<String> _timezones = const ['UTC'];
+  GamepadNavigation? _gamepadNav;
 
   double get _u => WizardFrame.unitOf(context);
 
@@ -53,14 +66,143 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     _language = supportedLanguageFor(
       WidgetsBinding.instance.platformDispatcher.locale,
     );
+    _timezoneFilter.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _initGamepad();
     _restore();
+  }
+
+  List<String> get _filteredTimezones {
+    final q = _timezoneFilter.text.trim().toLowerCase();
+    if (q.isEmpty) return _timezones;
+    return _timezones.where((z) => z.toLowerCase().contains(q)).toList();
+  }
+
+  Future<void> _ensureTimezones({bool detect = true}) async {
+    final zones = await _host.listTimezones();
+    if (!mounted || zones.isEmpty) return;
+    var selected = _timezone;
+    if (detect) {
+      final guessed = await _host.detectTimezone();
+      if (guessed != null && zones.contains(guessed)) {
+        selected = guessed;
+      }
+    }
+    if (!zones.contains(selected)) {
+      selected = zones.contains('UTC') ? 'UTC' : zones.first;
+    }
+    if (!mounted) return;
+    setState(() {
+      _timezones = zones;
+      _timezone = selected;
+    });
+    final i = _filteredTimezones.indexOf(selected);
+    if (i >= 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollTimezoneIntoView(i);
+      });
+    }
+  }
+
+  static const _gamepadLayerId = 'os_firstboot';
+
+  void _initGamepad() {
+    // Spec: fully gamepad-navigable (docs/fork/NEOSTATION_FIRSTBOOT.md).
+    // Register with GamepadNavigationManager so NeoOsk's modal layer can
+    // displace this one (direct activate() alone never yields).
+    _gamepadNav = GamepadNavigation(
+      canHandleInput: () => !NeoOskController.isCapturingInput,
+      onSelectItem: () {
+        if (!_busy) _goNext();
+      },
+      onBack: () {
+        if (_busy || _index <= 0) return;
+        setState(() {
+          _index--;
+          _error = null;
+        });
+        _host.setFirstbootStep(_steps[_index]);
+      },
+      onWestButton: () {
+        if (_busy) return;
+        if (_steps[_index] == 'wifi') {
+          _enterWifiStep();
+          return;
+        }
+        if (_steps[_index] == 'updates' || _steps[_index] == 'tailscale') {
+          _goNext();
+        }
+      },
+      onNavigateUp: () => _moveSelection(
+        _steps[_index] == 'language' ? -WizardLanguagePicker.columns : -1,
+      ),
+      onNavigateDown: () => _moveSelection(
+        _steps[_index] == 'language' ? WizardLanguagePicker.columns : 1,
+      ),
+      onNavigateLeft: () => _moveSelection(-1),
+      onNavigateRight: () => _moveSelection(1),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _gamepadNav!.initialize();
+      GamepadNavigationManager.pushLayer(
+        _gamepadLayerId,
+        onActivate: () => _gamepadNav?.activate(),
+        onDeactivate: () => _gamepadNav?.deactivate(),
+      );
+    });
+  }
+
+  void _moveSelection(int delta) {
+    final step = _steps[_index];
+    if (step == 'language') {
+      _selectLanguage(WizardLanguagePicker.move(_language, delta));
+      return;
+    }
+    if (step == 'timezone') {
+      final list = _filteredTimezones;
+      if (list.isEmpty) return;
+      final i = list.indexOf(_timezone);
+      final next = (i < 0 ? 0 : i) + (delta > 0 ? 1 : -1);
+      if (next < 0 || next >= list.length) return;
+      setState(() => _timezone = list[next]);
+      _scrollTimezoneIntoView(next);
+      return;
+    }
+    if (step == 'wifi' && _networks.isNotEmpty) {
+      final ssids = _networks.map((n) => '${n['ssid']}').toList();
+      final i = _selectedSsid == null ? -1 : ssids.indexOf(_selectedSsid!);
+      final next = (i < 0 ? 0 : i) + (delta > 0 ? 1 : -1);
+      if (next < 0 || next >= ssids.length) return;
+      _selectWifi(ssids[next]);
+    }
+  }
+
+  void _scrollTimezoneIntoView(int index) {
+    if (!_timezoneScroll.hasClients) return;
+    const itemExtent = 48.0;
+    final target = index * itemExtent;
+    final view = _timezoneScroll.position;
+    if (target < view.pixels || target > view.pixels + view.viewportDimension - itemExtent) {
+      _timezoneScroll.animateTo(
+        target.clamp(0.0, view.maxScrollExtent),
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override
   void dispose() {
+    GamepadNavigationManager.popLayer(_gamepadLayerId);
+    _gamepadNav?.deactivate();
+    _gamepadNav?.dispose();
     _wifiPassword.dispose();
     _userPassword.dispose();
     _userPasswordConfirm.dispose();
+    _timezoneFilter.dispose();
+    _timezoneScroll.dispose();
     super.dispose();
   }
 
@@ -70,16 +212,38 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     final step = fb['step'] as String? ?? 'welcome';
     final i = _steps.indexOf(step);
     if (i >= 0) setState(() => _index = i);
-    if (_steps[_index] == 'wifi') {
-      final net = await _host.networkReady();
-      if (net?['ready'] == true && mounted) {
-        setState(() => _index = _steps.indexOf('password'));
-        await _host.setFirstbootStep('password');
-      } else {
-        _networks = await _host.listWifi();
-        if (mounted) setState(() {});
-      }
+    if (_steps[_index] == 'timezone') {
+      await _ensureTimezones();
     }
+    if (_steps[_index] == 'wifi') {
+      await _enterWifiStep();
+    }
+  }
+
+  /// Wired → skip Wi-Fi. Already-on-wifi → still show step (change or continue).
+  Future<void> _enterWifiStep() async {
+    final net = await _host.networkReady();
+    if (!mounted) return;
+    // Spec: auto-continue only when Ethernet (etc.) is up - not Wi-Fi.
+    if (net?['ready'] == true) {
+      setState(() => _index = _steps.indexOf('timezone'));
+      await _host.setFirstbootStep('timezone');
+      await _ensureTimezones();
+      return;
+    }
+    final active = net?['ssid']?.toString();
+    setState(() {
+      _activeWifiSsid = (active != null && active.isNotEmpty) ? active : null;
+      _keepCurrentWifi = _activeWifiSsid != null;
+      if (_keepCurrentWifi) _selectedSsid = _activeWifiSsid;
+      _wifiScanning = true;
+    });
+    final networks = await _host.listWifi();
+    if (!mounted) return;
+    setState(() {
+      _networks = networks;
+      _wifiScanning = false;
+    });
   }
 
   Future<void> _goNext() async {
@@ -104,14 +268,9 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
       setState(() => _index++);
       await _host.setFirstbootStep(_steps[_index]);
       if (_steps[_index] == 'wifi') {
-        final ready = await _host.networkReady();
-        if (ready?['ready'] == true) {
-          setState(() => _index = _steps.indexOf('password'));
-          await _host.setFirstbootStep('password');
-        } else {
-          _networks = await _host.listWifi();
-          setState(() {});
-        }
+        await _enterWifiStep();
+      } else if (_steps[_index] == 'timezone') {
+        await _ensureTimezones();
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -127,13 +286,26 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         await _host.applyTimezone(_timezone);
         return true;
       case 'wifi':
+        if (_keepCurrentWifi &&
+            _activeWifiSsid != null &&
+            (_selectedSsid == null || _selectedSsid == _activeWifiSsid)) {
+          return true;
+        }
         if (_selectedSsid == null) {
           setState(
             () => _error = AppLocale.osFirstbootPickNetwork.getString(context),
           );
           return false;
         }
-        final r = await _host.connectWifi(_selectedSsid!, _wifiPassword.text);
+        final needsPass = _networkNeedsPassword(_selectedSsid!);
+        if (needsPass && _wifiPassword.text.isEmpty) {
+          setState(() => _error = AppLocale.password.getString(context));
+          return false;
+        }
+        final r = await _host.connectWifi(
+          _selectedSsid!,
+          needsPass ? _wifiPassword.text : '',
+        );
         if (r?['ok'] != true) {
           setState(() {
             _error = (r?['stderr'] as String?)?.isNotEmpty == true
@@ -175,6 +347,25 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     if (code == _language) return;
     setState(() => _language = code);
     context.read<SqliteConfigProvider>().updateAppLanguage(code);
+  }
+
+  bool _networkNeedsPassword(String ssid) {
+    for (final n in _networks) {
+      if (n['ssid'] == ssid) {
+        final sec = '${n['security'] ?? ''}'.trim();
+        return sec.isNotEmpty && sec != '--';
+      }
+    }
+    return true;
+  }
+
+  void _selectWifi(String ssid) {
+    setState(() {
+      _selectedSsid = ssid;
+      _keepCurrentWifi = ssid == _activeWifiSsid;
+      _error = null;
+      if (!_keepCurrentWifi) _wifiPassword.clear();
+    });
   }
 
   /// Best-effort POSIX locale for localectl from NeoStation language codes.
@@ -249,55 +440,9 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           unit: _u,
         );
       case 'timezone':
-        return _listPick(
-          title: AppLocale.osFirstbootTimezoneTitle.getString(context),
-          items: const [
-            'UTC',
-            'America/New_York',
-            'America/Los_Angeles',
-            'Europe/London',
-            'Europe/Amsterdam',
-            'Europe/Berlin',
-            'Asia/Tokyo',
-            'Australia/Sydney',
-          ],
-          selected: _timezone,
-          onSelect: (z) => setState(() => _timezone = z),
-          titleStyle: titleStyle,
-        );
+        return _timezonePicker(theme, titleStyle);
       case 'wifi':
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              AppLocale.osFirstbootWifiTitle.getString(context),
-              style: titleStyle,
-            ),
-            SizedBox(height: _u * 8),
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final n in _networks)
-                    ListTile(
-                      title: Text('${n['ssid']}'),
-                      subtitle: Text('${n['signal']}%  ${n['security']}'),
-                      selected: _selectedSsid == n['ssid'],
-                      onTap: () => setState(
-                        () => _selectedSsid = n['ssid'] as String?,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            TextField(
-              controller: _wifiPassword,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: AppLocale.password.getString(context),
-              ),
-            ),
-          ],
-        );
+        return _wifiPicker(theme, titleStyle, bodyStyle);
       case 'password':
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -308,7 +453,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
               textAlign: TextAlign.center,
             ),
             SizedBox(height: _u * 16),
-            TextField(
+            NeoOskTextField(
               controller: _userPassword,
               obscureText: true,
               decoration: InputDecoration(
@@ -316,7 +461,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
               ),
             ),
             SizedBox(height: _u * 8),
-            TextField(
+            NeoOskTextField(
               controller: _userPasswordConfirm,
               obscureText: true,
               decoration: InputDecoration(
@@ -349,28 +494,144 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     }
   }
 
-  Widget _listPick({
-    required String title,
-    required List<String> items,
-    required String selected,
-    required ValueChanged<String> onSelect,
-    required TextStyle titleStyle,
-  }) {
+  Widget _wifiPicker(ThemeData theme, TextStyle titleStyle, TextStyle bodyStyle) {
+    final showPass = _selectedSsid != null &&
+        !_keepCurrentWifi &&
+        _networkNeedsPassword(_selectedSsid!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: titleStyle),
-        SizedBox(height: _u * 8),
+        Text(AppLocale.osFirstbootWifiTitle.getString(context), style: titleStyle),
+        if (_activeWifiSsid != null) ...[
+          SizedBox(height: _u * 6),
+          Text(
+            'Connected: $_activeWifiSsid - pick another or continue',
+            style: bodyStyle,
+          ),
+        ],
+        SizedBox(height: _u * 6),
         Expanded(
-          child: ListView(
-            children: [
-              for (final item in items)
-                ListTile(
-                  title: Text(item),
-                  selected: selected == item,
-                  onTap: () => onSelect(item),
-                ),
-            ],
+          child: Material(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.35,
+            ),
+            borderRadius: BorderRadius.circular(_u * 8),
+            child: _wifiScanning
+                ? const Center(child: CircularProgressIndicator())
+                : _networks.isEmpty
+                    ? Center(
+                        child: TextButton(
+                          onPressed: _busy ? null : _enterWifiStep,
+                          child: const Text('Scan again'),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemExtent: 80,
+                        itemCount: _networks.length,
+                        itemBuilder: (context, i) {
+                          final n = _networks[i];
+                          final ssid = '${n['ssid']}';
+                          final selected = ssid == _selectedSsid;
+                          // Absolute sizes - list rows were unreadable at dense defaults.
+                          return ListTile(
+                            selected: selected,
+                            selectedTileColor:
+                                theme.colorScheme.primary.withValues(alpha: 0.2),
+                            title: Text(
+                              ssid,
+                              style: TextStyle(
+                                fontSize: 22,
+                                height: 1.2,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${n['signal']}%  ${n['security']}'.trim(),
+                              style: const TextStyle(fontSize: 15, height: 1.2),
+                            ),
+                            trailing: selected
+                                ? Icon(
+                                    Icons.check,
+                                    size: 28,
+                                    color: theme.colorScheme.primary,
+                                  )
+                                : null,
+                            onTap: () => _selectWifi(ssid),
+                          );
+                        },
+                      ),
+          ),
+        ),
+        if (showPass) ...[
+          SizedBox(height: _u * 6),
+          NeoOskTextField(
+            controller: _wifiPassword,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: AppLocale.password.getString(context),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _timezonePicker(ThemeData theme, TextStyle titleStyle) {
+    final zones = _filteredTimezones;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          AppLocale.osFirstbootTimezoneTitle.getString(context),
+          style: titleStyle,
+        ),
+        SizedBox(height: _u * 8),
+        NeoOskTextField(
+          controller: _timezoneFilter,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'Europe/Amsterdam',
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+        SizedBox(height: _u * 6),
+        Expanded(
+          child: Material(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.35,
+            ),
+            borderRadius: BorderRadius.circular(_u * 8),
+            child: zones.isEmpty
+                ? const Center(child: Text('No matches'))
+                : ListView.builder(
+                    controller: _timezoneScroll,
+                    itemExtent: 48,
+                    itemCount: zones.length,
+                    itemBuilder: (context, i) {
+                      final z = zones[i];
+                      final selected = z == _timezone;
+                      return ListTile(
+                        dense: true,
+                        selected: selected,
+                        selectedTileColor: theme.colorScheme.primary.withValues(
+                          alpha: 0.2,
+                        ),
+                        title: Text(z),
+                        trailing: selected
+                            ? Icon(
+                                Icons.check,
+                                color: theme.colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () => setState(() => _timezone = z),
+                      );
+                    },
+                  ),
           ),
         ),
       ],
@@ -378,11 +639,14 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   }
 
   Widget _buildButtons(ThemeData theme) {
+    final onWifi = _steps[_index] == 'wifi';
     final primaryLabel = _index == 0
         ? AppLocale.wizardStartSetup.getString(context)
-        : (_index >= _steps.length - 1
-            ? AppLocale.confirm.getString(context)
-            : AppLocale.next.getString(context));
+        : (onWifi && _keepCurrentWifi && _activeWifiSsid != null
+            ? AppLocale.next.getString(context)
+            : (_index >= _steps.length - 1
+                ? AppLocale.confirm.getString(context)
+                : AppLocale.next.getString(context)));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

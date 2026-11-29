@@ -1,7 +1,7 @@
 // "Famicom": the 8-bit console's cream and maroon. Cream grounds, maroon for
 // text accents and the selection, the gold of its trim for the selected card
 // and red for the main action.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/themes/chrome_surface.dart';
 

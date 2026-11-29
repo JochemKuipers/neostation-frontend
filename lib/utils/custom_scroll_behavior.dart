@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Custom scroll behavior to enable various pointer devices across platforms.
 class CustomScrollBehavior extends MaterialScrollBehavior {

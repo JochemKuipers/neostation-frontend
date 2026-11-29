@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_locale.dart';
 import '../themes/corner_radii.dart';
@@ -105,7 +105,8 @@ class WizardLanguagePicker extends StatelessWidget {
                           width: unit,
                         ),
                       ),
-                      // A long name shrinks to fit rather than being cut.
+                      // Native names (Español, 日本語, …) need a wide glyph
+                      // set — Anta is display-only and tofu-boxes them.
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -113,6 +114,19 @@ class WizardLanguagePicker extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           style: TextStyle(
+                            fontFamily: 'Noto Sans',
+                            fontFamilyFallback: const [
+                              'Noto Sans CJK JP',
+                              'Noto Sans CJK KR',
+                              'Noto Sans CJK SC',
+                              'Noto Sans CJK TC',
+                              'Noto Sans CJK HK',
+                              'Noto Sans CJK',
+                              'Noto Sans JP',
+                              'Noto Sans KR',
+                              'Noto Sans SC',
+                              'Noto Sans TC',
+                            ],
                             fontSize: fontSize * unit,
                             fontWeight: isSelected
                                 ? FontWeight.w700

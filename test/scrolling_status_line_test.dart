@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neostation/screens/game_screen/game_details_card/widgets/scrolling_status_line.dart';
 

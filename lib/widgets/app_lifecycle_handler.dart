@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/services/logger_service.dart';
 
 import '../services/notification_service.dart';

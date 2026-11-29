@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Notification types supported by the global notification center.
 enum GlobalNotificationType { info, success, error }

@@ -39,6 +39,7 @@ import 'package:neostation/providers/system_background_provider.dart';
 import 'package:neostation/providers/neo_assets_provider.dart';
 import 'package:neostation/widgets/app_lifecycle_handler.dart';
 import 'package:neostation/widgets/back_swipe_zone.dart';
+import 'package:neostation/widgets/osk/neo_osk_shell.dart';
 import 'package:neostation/services/startup_theme_cache.dart';
 import 'package:neostation/widgets/splash_status_layout.dart';
 import 'package:neostation/widgets/permission_check_wrapper.dart';
@@ -59,9 +60,8 @@ import 'package:neostation/services/sfx_service.dart';
 
 import 'models/custom_sfx.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -1400,13 +1400,12 @@ class _MyAppState extends State<MyApp> {
                               maxScaleFactor: 1.4,
                             ),
                           ),
-                          // The back swipe lives above every route and dialog
-                          // so touch users have a way back on any screen whose
-                          // navigation layer binds B. Nothing else on screen
-                          // offers one: B is a gamepad button and the system
-                          // back gesture belongs to the platform.
-                          child: Stack(
-                            children: [child!, const BackSwipeZone()],
+                          // NeoOskShell: Game Mode OSK for any NeoOskTextField.
+                          // BackSwipeZone: touch back above every route/dialog.
+                          child: NeoOskShell(
+                            child: Stack(
+                              children: [child!, const BackSwipeZone()],
+                            ),
                           ),
                         );
                       },

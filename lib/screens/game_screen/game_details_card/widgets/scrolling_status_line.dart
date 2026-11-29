@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A single-line horizontal marquee for the details card's footer — the
 /// metadata strip, and the ROM filename when it is wider than its line.

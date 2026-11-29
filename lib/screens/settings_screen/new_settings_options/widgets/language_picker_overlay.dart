@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:neostation/l10n/app_locale.dart';
@@ -201,6 +201,14 @@ class LanguagePickerOverlayState extends State<LanguagePickerOverlay> {
                                   child: Text(
                                     lang.$2,
                                     style: TextStyle(
+                                      fontFamily: 'Noto Sans',
+                                      fontFamilyFallback: const [
+                                        'Noto Sans CJK JP',
+                                        'Noto Sans CJK KR',
+                                        'Noto Sans CJK SC',
+                                        'Noto Sans CJK TC',
+                                        'Noto Sans CJK',
+                                      ],
                                       fontSize: 10.r,
                                       color: isSelected
                                           ? theme.colorScheme.secondary

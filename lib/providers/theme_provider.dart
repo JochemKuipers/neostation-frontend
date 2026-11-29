@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:neostation/services/logger_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/app_themes.dart';
 import 'package:neostation/services/custom_theme_service.dart';
 import 'package:neostation/services/startup_theme_cache.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neostation/models/secondary_display_state.dart';
 import 'package:neostation/screens/secondary_screen/background_builders.dart';

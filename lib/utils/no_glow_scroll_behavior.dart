@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scroll behavior that removes the Android overscroll glow/stretch indicator
 /// while leaving scrolling itself intact. Applied to the secondary display so a

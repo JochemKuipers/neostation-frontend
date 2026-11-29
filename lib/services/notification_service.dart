@@ -5,7 +5,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/status.dart' as status;
 import 'package:neostation/models/notification_models.dart';
 import 'package:neostation/utils/app_config.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/widgets/plan_change_notice.dart';
 import 'package:neostation/services/neosync/auth_service.dart';
 import 'package:neostation/providers/neo_sync_provider.dart';

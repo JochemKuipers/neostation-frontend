@@ -20,15 +20,15 @@ import 'package:flutter/widgets.dart';
 /// is left alone: its controller does not reach the focus system this way.
 Map<ShortcutActivator, Intent>? appShortcuts() {
   if (kIsWeb) return null;
-  switch (defaultTargetPlatform) {
-    case TargetPlatform.linux:
-    case TargetPlatform.windows:
-    case TargetPlatform.macOS:
-      return Map.of(WidgetsApp.defaultShortcuts)
-        ..removeWhere((_, intent) => intent is DirectionalFocusIntent);
-    case TargetPlatform.android:
-    case TargetPlatform.iOS:
-    case TargetPlatform.fuchsia:
-      return null;
-  }
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.linux ||
+    TargetPlatform.windows ||
+    TargetPlatform.macOS =>
+      Map.of(WidgetsApp.defaultShortcuts)
+        ..removeWhere((_, intent) => intent is DirectionalFocusIntent),
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia =>
+      null,
+  };
 }

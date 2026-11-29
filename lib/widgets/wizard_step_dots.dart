@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The step indicator the app's wizards share (first-run setup, beta
 /// import): a dot per step, the current one stretched into a pill, and a

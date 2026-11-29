@@ -1,6 +1,6 @@
 // "Deep Sea": the ocean floor. Dark teal grounds, sea-glass aqua for the
 // selection, amber for the selected card and coral for the main action.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/themes/chrome_surface.dart';
 

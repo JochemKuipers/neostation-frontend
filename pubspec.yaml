@@ -81,6 +81,7 @@ dependencies:
   flutter_staggered_animations: ^1.1.1
   spring: ^2.0.2
 
+  material_ui: ^1.11.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
