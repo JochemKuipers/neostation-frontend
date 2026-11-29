@@ -4,6 +4,8 @@ import 'package:neostation/services/logger_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/sqlite_config_provider.dart';
+import '../services/neoos_host_service.dart';
+import 'os_firstboot_wizard.dart';
 import 'setup_wizard.dart';
 import 'splash_status_layout.dart';
 
@@ -21,6 +23,7 @@ class PermissionCheckWrapper extends StatefulWidget {
 
 class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
   bool _needsSetup = false;
+  bool _needsOsFirstboot = false;
   bool _isChecking = true;
 
   static final _log = LoggerService.instance;
@@ -39,12 +42,25 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
 
   Future<void> _checkInitialSetup() async {
     try {
+      // NeoOS OS OOBE (SteamOS-shaped) before the app library wizard.
+      final fb = await NeoOsHostService.instance.getFirstboot();
+      if (fb != null && fb['needed'] == true) {
+        _pushWizardActive(true);
+        setState(() {
+          _needsOsFirstboot = true;
+          _needsSetup = false;
+          _isChecking = false;
+        });
+        return;
+      }
+
       // Fast-path: SharedPreferences flag survives SD-card unavailability and
       // early-launcher boot races. If set, skip the wizard unconditionally.
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(PermissionCheckWrapper.setupCompletedKey) == true) {
         _pushWizardActive(false);
         setState(() {
+          _needsOsFirstboot = false;
           _needsSetup = false;
           _isChecking = false;
         });
@@ -73,12 +89,14 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
         await prefs.setBool(PermissionCheckWrapper.setupCompletedKey, true);
         _pushWizardActive(false);
         setState(() {
+          _needsOsFirstboot = false;
           _needsSetup = false;
           _isChecking = false;
         });
       } else {
         _pushWizardActive(true);
         setState(() {
+          _needsOsFirstboot = false;
           _needsSetup = true;
           _isChecking = false;
         });
@@ -87,10 +105,21 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
       _log.e('Error checking initial setup: $e');
       _pushWizardActive(false);
       setState(() {
+        _needsOsFirstboot = false;
         _needsSetup = false;
         _isChecking = false;
       });
     }
+  }
+
+  Future<void> _completeOsFirstboot() async {
+    if (!mounted) return;
+    setState(() {
+      _needsOsFirstboot = false;
+      _isChecking = true;
+    });
+    // Re-enter the app setup check (ROM wizard) after OS OOBE.
+    await _checkInitialSetup();
   }
 
   /// Mirrors "the wizard is on screen" to the secondary display, which parks
@@ -143,6 +172,10 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
       // bare centred logo: that keeps the glyph at the same size and centre as
       // the screens on either side of this gate, so it doesn't jump.
       return const Scaffold(body: SplashStatusLayout(children: []));
+    }
+
+    if (_needsOsFirstboot) {
+      return OsFirstbootWizard(onComplete: _completeOsFirstboot);
     }
 
     if (_needsSetup) {

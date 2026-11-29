@@ -981,6 +981,22 @@ mixin AppLocale {
   static const String systemsDetected = 'systems_detected';
   static const String romsLabel = 'roms_label';
   static const String welcomeNeoStation = 'welcome_neostation';
+  // NeoOS OS firstboot (SteamOS-shaped OOBE) — only shown on NeoOS images.
+  static const String osFirstbootWelcomeTitle = 'os_firstboot_welcome_title';
+  static const String osFirstbootWelcomeBody = 'os_firstboot_welcome_body';
+  static const String osFirstbootTimezoneTitle = 'os_firstboot_timezone_title';
+  static const String osFirstbootWifiTitle = 'os_firstboot_wifi_title';
+  static const String osFirstbootPickNetwork = 'os_firstboot_pick_network';
+  static const String osFirstbootWifiFailed = 'os_firstboot_wifi_failed';
+  static const String osFirstbootPasswordTitle = 'os_firstboot_password_title';
+  static const String osFirstbootPasswordConfirm = 'os_firstboot_password_confirm';
+  static const String osFirstbootPasswordMismatch =
+      'os_firstboot_password_mismatch';
+  static const String osFirstbootPasswordFailed = 'os_firstboot_password_failed';
+  static const String osFirstbootUpdatesBody = 'os_firstboot_updates_body';
+  static const String osFirstbootTailscaleBody = 'os_firstboot_tailscale_body';
+  static const String osFirstbootStorageBody = 'os_firstboot_storage_body';
+  static const String osFirstbootCompleteFailed = 'os_firstboot_complete_failed';
   static const String letsGetSetup = 'lets_get_setup';
   static const String storagePermission = 'storage_permission';
   static const String storagePermissionDesc = 'storage_permission_desc';
