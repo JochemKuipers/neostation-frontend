@@ -19,10 +19,12 @@ import 'new_settings_options/exit_settings_content.dart';
 import 'new_settings_options/themes_settings_content.dart';
 import 'new_settings_options/system_art_settings_content.dart';
 import 'new_settings_options/metadata_settings_content.dart';
+import 'new_settings_options/neoos_system_settings_content.dart';
 
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:neostation/services/logger_service.dart';
+import 'package:neostation/services/neoos_host_service.dart';
 import 'package:neostation/themes/corner_radii.dart';
 import 'package:neostation/widgets/neo_glass.dart';
 
@@ -100,11 +102,23 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
       GlobalKey<AboutSettingsContentState>();
   final GlobalKey<ExitSettingsContentState> _exitSettingsKey =
       GlobalKey<ExitSettingsContentState>();
+  final GlobalKey<NeoOsSystemSettingsContentState> _neoOsSettingsKey =
+      GlobalKey<NeoOsSystemSettingsContentState>();
+
+  /// NeoOS shell category — only while neoos-host reports NeoOS.
+  bool _menuIncludesNeoOs = false;
 
   @override
   void initState() {
     super.initState();
     NewSettingsScreen._currentInstance = this;
+    NeoOsHostService.instance.isNeoOs.then((onNeoOs) {
+      if (!mounted || onNeoOs == _menuIncludesNeoOs) return;
+      setState(() {
+        _menuIncludesNeoOs = onNeoOs;
+        _initializeMenuItems();
+      });
+    });
   }
 
   @override
@@ -205,6 +219,17 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
       ),
     );
 
+    if (_menuIncludesNeoOs) {
+      _menuItems.add(
+        SettingsMenuItem(
+          title: '',
+          localeKey: AppLocale.neoosSystem,
+          icon: Symbols.devices_rounded,
+          isVisible: true,
+        ),
+      );
+    }
+
     _menuItems.add(
       SettingsMenuItem(
         title: '',
@@ -290,6 +315,8 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
       _directoriesSettingsKey.currentState?.scrollToIndex(
         _selectedContentIndex,
       );
+    } else if (selectedKey == AppLocale.neoosSystem) {
+      _neoOsSettingsKey.currentState?.scrollToIndex(_selectedContentIndex);
     } else if (selectedKey == AppLocale.tools) {
       _toolsSettingsKey.currentState?.scrollToIndex(_selectedContentIndex);
     } else if (selectedKey == AppLocale.systemsSettings) {
@@ -456,6 +483,8 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
     } else if (selectedKey == AppLocale.systemsSettings) {
       final provider = context.read<SqliteConfigProvider>();
       return _systemsSettingsKey.currentState?.getItemCount(provider) ?? 0;
+    } else if (selectedKey == AppLocale.neoosSystem) {
+      return _neoOsSettingsKey.currentState?.getItemCount() ?? 0;
     } else if (selectedKey == AppLocale.about) {
       return _aboutSettingsKey.currentState?.getItemCount() ?? 0;
     } else if (selectedKey == AppLocale.exit) {
@@ -488,6 +517,8 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
         _selectedContentIndex,
         provider,
       );
+    } else if (selectedKey == AppLocale.neoosSystem) {
+      _neoOsSettingsKey.currentState?.selectItem(_selectedContentIndex);
     } else if (selectedKey == AppLocale.about) {
       _aboutSettingsKey.currentState?.selectItem(_selectedContentIndex);
     } else if (selectedKey == AppLocale.exit) {
@@ -718,6 +749,12 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
       );
     } else if (selectedKey == AppLocale.launcher) {
       return LauncherSettingsContent(
+        isContentFocused: !_focusOnMenu,
+        selectedContentIndex: _selectedContentIndex,
+      );
+    } else if (selectedKey == AppLocale.neoosSystem) {
+      return NeoOsSystemSettingsContent(
+        key: _neoOsSettingsKey,
         isContentFocused: !_focusOnMenu,
         selectedContentIndex: _selectedContentIndex,
       );

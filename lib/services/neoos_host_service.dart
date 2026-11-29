@@ -54,6 +54,21 @@ class NeoOsHostService {
   Future<Map<String, dynamic>?> completeFirstboot() =>
       _call('CompleteFirstboot');
 
+  Future<Map<String, dynamic>?> switchSession(String target) =>
+      _call('SwitchSession', {'target': target});
+
+  Future<Map<String, dynamic>?> setDefaultSession(String target) =>
+      _call('SetDefaultSession', {'target': target});
+
+  Future<dynamic> getDefaultSession() => _callRaw('GetDefaultSession');
+
+  Future<Map<String, dynamic>?> setRemote(Map<String, dynamic> flags) =>
+      _call('SetRemote', flags);
+
+  Future<Map<String, dynamic>?> reboot() => _call('Reboot');
+
+  Future<Map<String, dynamic>?> powerOff() => _call('PowerOff');
+
   Future<Map<String, dynamic>?> _call(
     String method, [
     Map<String, dynamic>? args,
