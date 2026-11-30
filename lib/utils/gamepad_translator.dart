@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -136,6 +137,15 @@ class GamepadEventTranslator {
   /// Gamepads whose hat has been pressed, so the D-pad key presses Android
   /// also sends for it can be dropped as duplicates.
   final Map<String, bool> _gamepadUsesAxisHat = {};
+
+  /// Joydev button index → face from NeoOS `/etc/neoos/device.json`
+  /// (`gamepad.linux_joydev_face`). Null until first Linux button lookup.
+  Map<String, GamepadInputType>? _linuxJoydevFace;
+
+  /// Override path for tests; null → `/etc/neoos/device.json` then
+  /// `NEOOS_DEVICE_JSON`.
+  @visibleForTesting
+  static String? debugDeviceJsonPath;
 
   /// Translates a raw [GamepadEvent] into a standardized [TranslatedGamepadEvent].
   ///
@@ -784,16 +794,18 @@ class GamepadEventTranslator {
               return GamepadInputType.rightStickButton;
           }
         } else {
-          // Standard USB/Wireless layout on Linux.
+          // Standard USB/Wireless layout on Linux (Xbox-style face by default).
+          // Device profile may override via gamepad.linux_joydev_face.
+          final face = _linuxJoydevFaceMap();
           switch (normalizedKey) {
             case 'button-0':
-              return GamepadInputType.buttonA;
+              return face['0'] ?? GamepadInputType.buttonA;
             case 'button-1':
-              return GamepadInputType.buttonB;
+              return face['1'] ?? GamepadInputType.buttonB;
             case 'button-2':
-              return GamepadInputType.buttonX;
+              return face['2'] ?? GamepadInputType.buttonX;
             case 'button-3':
-              return GamepadInputType.buttonY;
+              return face['3'] ?? GamepadInputType.buttonY;
             case 'button-4':
               return GamepadInputType.buttonLB;
             case 'button-5':
@@ -1031,6 +1043,69 @@ class GamepadEventTranslator {
     return vendorId == '2020';
   }
 
+  /// Joydev face indices from NeoOS device.json (empty map = Xbox defaults).
+  Map<String, GamepadInputType> _linuxJoydevFaceMap() {
+    final cached = _linuxJoydevFace;
+    if (cached != null) return cached;
+
+    final loaded = <String, GamepadInputType>{};
+    for (final path in _deviceJsonCandidates()) {
+      try {
+        final file = File(path);
+        if (!file.existsSync()) continue;
+        final root = jsonDecode(file.readAsStringSync());
+        if (root is! Map) continue;
+        final gamepad = root['gamepad'];
+        if (gamepad is! Map) continue;
+        final face = gamepad['linux_joydev_face'];
+        if (face is! Map) continue;
+        for (final entry in face.entries) {
+          final input = _faceLetterToInput('${entry.value}');
+          if (input != null) {
+            loaded['${entry.key}'] = input;
+          }
+        }
+        if (loaded.isNotEmpty) {
+          _log.i('Linux joydev face from $path: $loaded');
+          break;
+        }
+      } catch (e) {
+        _log.w('Failed reading device.json face map at $path: $e');
+      }
+    }
+    _linuxJoydevFace = loaded;
+    return loaded;
+  }
+
+  static List<String> _deviceJsonCandidates() {
+    final out = <String>[];
+    final override = debugDeviceJsonPath;
+    if (override != null && override.isNotEmpty) {
+      out.add(override);
+    }
+    final env = Platform.environment['NEOOS_DEVICE_JSON'];
+    if (env != null && env.isNotEmpty) {
+      out.add(env);
+    }
+    out.add('/etc/neoos/device.json');
+    return out;
+  }
+
+  static GamepadInputType? _faceLetterToInput(String letter) {
+    switch (letter.toLowerCase()) {
+      case 'a':
+        return GamepadInputType.buttonA;
+      case 'b':
+        return GamepadInputType.buttonB;
+      case 'x':
+        return GamepadInputType.buttonX;
+      case 'y':
+        return GamepadInputType.buttonY;
+      default:
+        return null;
+    }
+  }
+
   /// Checks if a gamepad is a Sony (PlayStation) device based on Vendor ID.
   bool _isSonyController(String gamepadId) {
     final vendorId = (_systemInfoCache[gamepadId]?['vendorId'] as String?)
@@ -1059,6 +1134,7 @@ class GamepadEventTranslator {
     _lastDirectionByKey.clear();
     _gamepadNameCache.clear();
     _gamepadUsesAxisHat.clear();
+    _linuxJoydevFace = null;
   }
 
   /// Checks if an input type represents a directional (D-pad or stick) movement.

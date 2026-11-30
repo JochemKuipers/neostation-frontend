@@ -50,11 +50,21 @@ class NeoOskController extends ChangeNotifier {
   /// Hides the board without invoking [onDone].
   void dismiss() {
     if (!_open && _target == null) return;
+    _clearOpen();
+    _ipcRun(const ['hide']);
+  }
+
+  /// Daemon closed itself (e.g. pad B) — drop local open state without IPC.
+  void syncClosedFromDaemon() {
+    if (!_open && _target == null) return;
+    _clearOpen();
+  }
+
+  void _clearOpen() {
     _target = null;
     _onDone = null;
     _open = false;
     notifyListeners();
-    _ipc(['hide']);
   }
 
   /// Hides the board and runs the attach-time [onDone] callback.
@@ -82,37 +92,36 @@ class NeoOskController extends ChangeNotifier {
   }
 
   /// Prefer `show [theme]`; fall back for older neoos-osk CLIs that reject theme.
+  ///
+  /// Uses [Process.run] (not detached) so we can read [ProcessResult.exitCode].
+  /// Detached + `exitCode` throws and was crashing Game Mode.
   static void _ipcShow(Brightness? brightness) {
-    try {
-      Process.start(
-        binary,
-        _showArgs(brightness),
-        mode: ProcessStartMode.detached,
-      ).then((p) async {
-        final code = await p.exitCode;
-        if (code == 0) return;
+    () async {
+      try {
+        final first = await Process.run(binary, _showArgs(brightness));
+        if (first.exitCode == 0) return;
         if (brightness != null) {
-          await Process.start(binary, [
+          await Process.run(binary, [
             'set',
             'theme',
             brightness == Brightness.dark ? 'dark' : 'light',
-          ], mode: ProcessStartMode.detached);
+          ]);
         }
-        await Process.start(binary, const [
-          'show',
-        ], mode: ProcessStartMode.detached);
-      });
-    } catch (e) {
-      debugPrint('neoos-osk show failed: $e');
-    }
+        await Process.run(binary, const ['show']);
+      } catch (e) {
+        debugPrint('neoos-osk show failed: $e');
+      }
+    }();
   }
 
-  static void _ipc(List<String> args) {
-    try {
-      Process.start(binary, args, mode: ProcessStartMode.detached);
-    } catch (e) {
-      debugPrint('neoos-osk ${args.join(' ')} failed: $e');
-    }
+  static void _ipcRun(List<String> args) {
+    () async {
+      try {
+        await Process.run(binary, args);
+      } catch (e) {
+        debugPrint('neoos-osk ${args.join(' ')} failed: $e');
+      }
+    }();
   }
 
   static NeoOskController of(BuildContext context, {bool listen = true}) {
