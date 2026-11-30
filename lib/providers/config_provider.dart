@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:neostation/services/logger_service.dart';
+import 'package:neostation/widgets/tv_directory_picker.dart';
 
 import '../models/system_model.dart';
 import '../models/config_model.dart';
@@ -101,11 +102,12 @@ class ConfigProvider extends ChangeNotifier {
   /// Automatically triggers a full system and emulator scan upon successful selection.
   Future<bool> selectRomFolder() async {
     try {
-      final result = await FilePicker.getDirectoryPath(
+      final uri = await FilePicker.pickDirectory(
         dialogTitle: 'Select ROM Folder',
         windowsOptions: const WindowsOptions(lockParentWindow: true),
         linuxOptions: const LinuxOptions(lockParentWindow: true),
       );
+      final result = TvDirectoryPicker.pathFromDirectoryUri(uri);
 
       if (result != null) {
         _config = _config.copyWith(romFolders: [result]);

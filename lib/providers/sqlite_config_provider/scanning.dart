@@ -1233,8 +1233,10 @@ extension SqliteConfigScanning on SqliteConfigProvider {
         );
       } else {
         // Desktop without a context to host the fallback browser.
-        result = await FilePicker.getDirectoryPath(
-          dialogTitle: AppLocale.selectRomFolder.getStringForCurrentLocale(),
+        result = TvDirectoryPicker.pathFromDirectoryUri(
+          await FilePicker.pickDirectory(
+            dialogTitle: AppLocale.selectRomFolder.getStringForCurrentLocale(),
+          ),
         );
       }
 

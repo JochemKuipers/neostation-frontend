@@ -64,10 +64,11 @@ class TvDirectoryPicker extends StatefulWidget {
     String? initialDirectory,
   }) async {
     try {
-      return await FilePicker.getDirectoryPath(
+      final uri = await FilePicker.pickDirectory(
         dialogTitle: dialogTitle,
         initialDirectory: initialDirectory,
       );
+      return pathFromDirectoryUri(uri);
     } catch (e) {
       LoggerService.instance.w(
         'Directory picker unavailable ($e); using the in-app browser',
@@ -75,6 +76,18 @@ class TvDirectoryPicker extends StatefulWidget {
       if (!context.mounted) return null;
       return show(context);
     }
+  }
+
+  /// Maps [FilePicker.pickDirectory]'s [Uri] to a path string for existing APIs.
+  ///
+  /// `file:` (desktop) → filesystem path; other schemes (Android `content:`)
+  /// keep the URI string so SAF grants stay usable.
+  static String? pathFromDirectoryUri(Uri? uri) {
+    if (uri == null) return null;
+    if (uri.scheme == 'file' || uri.scheme.isEmpty) {
+      return uri.toFilePath();
+    }
+    return uri.toString();
   }
 
   /// Portal-free executable picker for Linux and SteamOS Game Mode.

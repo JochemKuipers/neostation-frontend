@@ -33,7 +33,7 @@ dependencies:
   flutter_chd:
     path: packages/flutter_chd
 
-  file_picker: ^13.3.2
+  file_picker: ^13.4.1
   device_info_plus: ^13.3.0
   package_info_plus: ^10.2.2
   google_fonts: ^9.0.0
