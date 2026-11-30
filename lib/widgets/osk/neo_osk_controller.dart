@@ -37,14 +37,14 @@ class NeoOskController extends ChangeNotifier {
     Brightness? brightness,
   }) {
     if (identical(_target, controller) && _onDone == onDone && _open) {
-      _ipc(_showCmd(brightness));
+      _ipcShow(brightness);
       return;
     }
     _target = controller;
     _onDone = onDone;
     _open = true;
     notifyListeners();
-    _ipc(_showCmd(brightness));
+    _ipcShow(brightness);
   }
 
   /// Hides the board without invoking [onDone].
@@ -54,7 +54,7 @@ class NeoOskController extends ChangeNotifier {
     _onDone = null;
     _open = false;
     notifyListeners();
-    _ipc('hide');
+    _ipc(['hide']);
   }
 
   /// Hides the board and runs the attach-time [onDone] callback.
@@ -74,16 +74,44 @@ class NeoOskController extends ChangeNotifier {
   /// Kept for API compatibility; system OSK handles backspace.
   void backspace() {}
 
-  static String _showCmd(Brightness? b) {
-    if (b == null) return 'show';
-    return b == Brightness.dark ? 'show dark' : 'show light';
+  static List<String> _showArgs(Brightness? b) {
+    if (b == null) return const ['show'];
+    return b == Brightness.dark
+        ? const ['show', 'dark']
+        : const ['show', 'light'];
   }
 
-  static void _ipc(String cmd) {
+  /// Prefer `show [theme]`; fall back for older neoos-osk CLIs that reject theme.
+  static void _ipcShow(Brightness? brightness) {
     try {
-      Process.start(binary, cmd.split(' '), mode: ProcessStartMode.detached);
+      Process.start(
+        binary,
+        _showArgs(brightness),
+        mode: ProcessStartMode.detached,
+      ).then((p) async {
+        final code = await p.exitCode;
+        if (code == 0) return;
+        if (brightness != null) {
+          await Process.start(binary, [
+            'set',
+            'theme',
+            brightness == Brightness.dark ? 'dark' : 'light',
+          ], mode: ProcessStartMode.detached);
+        }
+        await Process.start(binary, const [
+          'show',
+        ], mode: ProcessStartMode.detached);
+      });
     } catch (e) {
-      debugPrint('neoos-osk $cmd failed: $e');
+      debugPrint('neoos-osk show failed: $e');
+    }
+  }
+
+  static void _ipc(List<String> args) {
+    try {
+      Process.start(binary, args, mode: ProcessStartMode.detached);
+    } catch (e) {
+      debugPrint('neoos-osk ${args.join(' ')} failed: $e');
     }
   }
 
