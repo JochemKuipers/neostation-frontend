@@ -335,17 +335,26 @@ void main(List<String> args) async {
 
     if (GameMode.enabled) {
       // Embedded gamescope client: force fullscreen, skip desktop window chrome.
-      window?.isAlwaysOnTop = false;
-      window?.isVisibleInTaskbar = false;
-      window?.show();
-      window?.focus();
-      if (Platform.isWindows || Platform.isLinux) {
-        FullScreenWindow.setFullScreen(true);
-      } else if (Platform.isMacOS) {
-        window?.isFullScreen = true;
+      // Wayland lab path (ADR 0011 W0): native window plugins may be X11-leaning —
+      // keep trying, but never fail startup if they throw.
+      try {
+        window?.isAlwaysOnTop = false;
+        window?.isVisibleInTaskbar = false;
+        window?.show();
+        window?.focus();
+        if (Platform.isWindows || Platform.isLinux) {
+          FullScreenWindow.setFullScreen(true);
+        } else if (Platform.isMacOS) {
+          window?.isFullScreen = true;
+        }
+      } catch (e) {
+        log.w('Game Mode window chrome failed (Wayland-safe): $e');
       }
       FullscreenNotifier().notifyFullscreenChanged(true);
-      log.i('Game Mode enabled (--game-mode / NEOOS_GAME_MODE)');
+      log.i(
+        'Game Mode enabled (--game-mode / NEOOS_GAME_MODE)'
+        '${GameMode.shellWayland ? ' shell=wayland' : ' shell=x11'}',
+      );
     } else {
       window?.minimumSize = const Size(640, 480).toNative();
       window?.setSize(const Size(1280, 720).toNative(), false);
