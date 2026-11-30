@@ -4,11 +4,11 @@ import 'package:neostation/l10n/app_locale.dart';
 import 'package:neostation/services/logger_service.dart';
 import 'package:neostation/services/neoos_host_service.dart';
 import 'package:neostation/services/startup_language.dart';
-import 'package:neostation/services/game_service.dart' show GamepadNavigationManager;
+import 'package:neostation/services/game_service.dart'
+    show GamepadNavigationManager;
 import 'package:neostation/utils/gamepad_nav.dart';
 import 'package:neostation/widgets/core_footer.dart';
 import 'package:neostation/widgets/osk/neo_osk_controller.dart';
-import 'package:neostation/widgets/osk/neo_osk_text_field.dart';
 import 'package:neostation/widgets/wizard_frame.dart';
 import 'package:neostation/widgets/wizard_language_picker.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +52,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   String? _selectedSsid;
   String? _activeWifiSsid;
   bool _wifiScanning = false;
+
   /// When already associated, A may continue without reconnecting.
   bool _keepCurrentWifi = false;
   String _timezone = 'UTC';
@@ -184,7 +185,8 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     const itemExtent = 48.0;
     final target = index * itemExtent;
     final view = _timezoneScroll.position;
-    if (target < view.pixels || target > view.pixels + view.viewportDimension - itemExtent) {
+    if (target < view.pixels ||
+        target > view.pixels + view.viewportDimension - itemExtent) {
       _timezoneScroll.animateTo(
         target.clamp(0.0, view.maxScrollExtent),
         duration: const Duration(milliseconds: 120),
@@ -257,7 +259,8 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         final done = await _host.completeFirstboot();
         if (done == null || done['ok'] != true) {
           setState(() {
-            _error = done?['error']?.toString() ??
+            _error =
+                done?['error']?.toString() ??
                 AppLocale.osFirstbootCompleteFailed.getString(context);
           });
           return;
@@ -319,8 +322,9 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         if (_userPassword.text.isEmpty ||
             _userPassword.text != _userPasswordConfirm.text) {
           setState(
-            () => _error =
-                AppLocale.osFirstbootPasswordMismatch.getString(context),
+            () => _error = AppLocale.osFirstbootPasswordMismatch.getString(
+              context,
+            ),
           );
           return false;
         }
@@ -453,7 +457,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
               textAlign: TextAlign.center,
             ),
             SizedBox(height: _u * 16),
-            NeoOskTextField(
+            TextField(
               controller: _userPassword,
               obscureText: true,
               decoration: InputDecoration(
@@ -461,12 +465,13 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
               ),
             ),
             SizedBox(height: _u * 8),
-            NeoOskTextField(
+            TextField(
               controller: _userPasswordConfirm,
               obscureText: true,
               decoration: InputDecoration(
-                labelText:
-                    AppLocale.osFirstbootPasswordConfirm.getString(context),
+                labelText: AppLocale.osFirstbootPasswordConfirm.getString(
+                  context,
+                ),
               ),
             ),
           ],
@@ -494,14 +499,22 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     }
   }
 
-  Widget _wifiPicker(ThemeData theme, TextStyle titleStyle, TextStyle bodyStyle) {
-    final showPass = _selectedSsid != null &&
+  Widget _wifiPicker(
+    ThemeData theme,
+    TextStyle titleStyle,
+    TextStyle bodyStyle,
+  ) {
+    final showPass =
+        _selectedSsid != null &&
         !_keepCurrentWifi &&
         _networkNeedsPassword(_selectedSsid!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(AppLocale.osFirstbootWifiTitle.getString(context), style: titleStyle),
+        Text(
+          AppLocale.osFirstbootWifiTitle.getString(context),
+          style: titleStyle,
+        ),
         if (_activeWifiSsid != null) ...[
           SizedBox(height: _u * 6),
           Text(
@@ -519,54 +532,55 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
             child: _wifiScanning
                 ? const Center(child: CircularProgressIndicator())
                 : _networks.isEmpty
-                    ? Center(
-                        child: TextButton(
-                          onPressed: _busy ? null : _enterWifiStep,
-                          child: const Text('Scan again'),
+                ? Center(
+                    child: TextButton(
+                      onPressed: _busy ? null : _enterWifiStep,
+                      child: const Text('Scan again'),
+                    ),
+                  )
+                : ListView.builder(
+                    itemExtent: 80,
+                    itemCount: _networks.length,
+                    itemBuilder: (context, i) {
+                      final n = _networks[i];
+                      final ssid = '${n['ssid']}';
+                      final selected = ssid == _selectedSsid;
+                      // Absolute sizes - list rows were unreadable at dense defaults.
+                      return ListTile(
+                        selected: selected,
+                        selectedTileColor: theme.colorScheme.primary.withValues(
+                          alpha: 0.2,
                         ),
-                      )
-                    : ListView.builder(
-                        itemExtent: 80,
-                        itemCount: _networks.length,
-                        itemBuilder: (context, i) {
-                          final n = _networks[i];
-                          final ssid = '${n['ssid']}';
-                          final selected = ssid == _selectedSsid;
-                          // Absolute sizes - list rows were unreadable at dense defaults.
-                          return ListTile(
-                            selected: selected,
-                            selectedTileColor:
-                                theme.colorScheme.primary.withValues(alpha: 0.2),
-                            title: Text(
-                              ssid,
-                              style: TextStyle(
-                                fontSize: 22,
-                                height: 1.2,
-                                fontWeight: selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${n['signal']}%  ${n['security']}'.trim(),
-                              style: const TextStyle(fontSize: 15, height: 1.2),
-                            ),
-                            trailing: selected
-                                ? Icon(
-                                    Icons.check,
-                                    size: 28,
-                                    color: theme.colorScheme.primary,
-                                  )
-                                : null,
-                            onTap: () => _selectWifi(ssid),
-                          );
-                        },
-                      ),
+                        title: Text(
+                          ssid,
+                          style: TextStyle(
+                            fontSize: 22,
+                            height: 1.2,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${n['signal']}%  ${n['security']}'.trim(),
+                          style: const TextStyle(fontSize: 15, height: 1.2),
+                        ),
+                        trailing: selected
+                            ? Icon(
+                                Icons.check,
+                                size: 28,
+                                color: theme.colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () => _selectWifi(ssid),
+                      );
+                    },
+                  ),
           ),
         ),
         if (showPass) ...[
           SizedBox(height: _u * 6),
-          NeoOskTextField(
+          TextField(
             controller: _wifiPassword,
             obscureText: true,
             decoration: InputDecoration(
@@ -590,7 +604,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           style: titleStyle,
         ),
         SizedBox(height: _u * 8),
-        NeoOskTextField(
+        TextField(
           controller: _timezoneFilter,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
@@ -643,10 +657,10 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     final primaryLabel = _index == 0
         ? AppLocale.wizardStartSetup.getString(context)
         : (onWifi && _keepCurrentWifi && _activeWifiSsid != null
-            ? AppLocale.next.getString(context)
-            : (_index >= _steps.length - 1
-                ? AppLocale.confirm.getString(context)
-                : AppLocale.next.getString(context)));
+              ? AppLocale.next.getString(context)
+              : (_index >= _steps.length - 1
+                    ? AppLocale.confirm.getString(context)
+                    : AppLocale.next.getString(context)));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

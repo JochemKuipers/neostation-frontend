@@ -38,7 +38,6 @@ import 'package:neostation/widgets/core_footer.dart';
 import 'package:neostation/widgets/neo_glass.dart';
 import 'package:neostation/widgets/custom_notification.dart';
 import 'package:neostation/widgets/launch_failure_dialog.dart';
-import 'package:neostation/widgets/osk/neo_osk_text_field.dart';
 import 'package:neostation/screens/game_screen/game_settings_dialog/romm_match_picker_dialog.dart';
 import 'package:neostation/screens/game_screen/my_games_list.dart';
 import 'package:neostation/utils/user_data_move_guard.dart';
@@ -1940,7 +1939,7 @@ class _SearchScreenState extends State<SearchScreen> {
           width: 2.r,
         ),
       ),
-      child: NeoOskTextField(
+      child: TextField(
         controller: _nameController,
         focusNode: _nameFocus,
         textInputAction: TextInputAction.done,

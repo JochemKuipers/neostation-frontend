@@ -1409,7 +1409,7 @@ class _MyAppState extends State<MyApp> {
                               maxScaleFactor: 1.4,
                             ),
                           ),
-                          // NeoOskShell: Game Mode OSK for any NeoOskTextField.
+                          // NeoOskShell: Game Mode OSK for every focused text field.
                           // BackSwipeZone: touch back above every route/dialog.
                           child: NeoOskShell(
                             child: Stack(

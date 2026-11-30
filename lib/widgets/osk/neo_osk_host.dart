@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:neostation/services/game_service.dart'
     show GamepadNavigationManager;
+import 'package:neostation/utils/game_mode.dart';
 import 'package:neostation/widgets/osk/neo_osk_controller.dart';
 
 /// Shell chrome: yields gamepad to system [neoos-osk] while it is open.
 ///
-/// The Flutter in-process board is retired — pods live in the Wayland overlay.
+/// In Game Mode, also watches [FocusManager] so **any** focused [EditableText]
+/// (plain [TextField] / [TextFormField]) opens the system OSK.
 class NeoOskHost extends StatefulWidget {
   const NeoOskHost({super.key, required this.child});
 
@@ -24,6 +26,21 @@ class _NeoOskHostState extends State<NeoOskHost> {
   bool _layerPushed = false;
   NeoOskController? _controller;
   Timer? _daemonPoll;
+  var _listeningFocus = false;
+  DateTime? _openedAt;
+  var _falseVisibleStreak = 0;
+  FocusNode? _heldEditableFocus;
+  var _restoringFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (GameMode.enabled) {
+      FocusManager.instance.addListener(_onFocusChange);
+      _listeningFocus = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onFocusChange());
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -39,6 +56,10 @@ class _NeoOskHostState extends State<NeoOskHost> {
 
   @override
   void dispose() {
+    if (_listeningFocus) {
+      FocusManager.instance.removeListener(_onFocusChange);
+      _listeningFocus = false;
+    }
     _stopDaemonPoll();
     _controller?.removeListener(_onController);
     _tearDownLayer();
@@ -48,6 +69,40 @@ class _NeoOskHostState extends State<NeoOskHost> {
   void _onController() {
     if (!mounted) return;
     _syncLayer();
+  }
+
+  /// Any editable focus in Game Mode → show system OSK.
+  ///
+  /// Do **not** dismiss on focus loss: when neoos-osk maps, Flutter often
+  /// unfocuses the field. Auto-dismiss flashed the board; instead we hold the
+  /// [FocusNode] so uinput keystrokes still reach [EditableText]. Hide is pad B
+  /// / daemon [syncClosedFromDaemon] only.
+  void _onFocusChange() {
+    if (!mounted || !GameMode.enabled || _restoringFocus) return;
+    final ctrl = _controller ?? NeoOskController.instance;
+    if (ctrl == null) return;
+
+    if (_isEditableFocused()) {
+      _heldEditableFocus = FocusManager.instance.primaryFocus;
+      ctrl.showForFocus(brightness: Theme.of(context).brightness);
+      return;
+    }
+
+    // Keep the field focused while the board is up (uinput → EditableText).
+    final held = _heldEditableFocus;
+    if (ctrl.isOpen && held != null && held.canRequestFocus && !held.hasFocus) {
+      _restoringFocus = true;
+      held.requestFocus();
+      _restoringFocus = false;
+    }
+  }
+
+  static bool _isEditableFocused() {
+    final primary = FocusManager.instance.primaryFocus;
+    final ctx = primary?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
   void _syncLayer() {
@@ -62,11 +117,16 @@ class _NeoOskHostState extends State<NeoOskHost> {
         onDeactivate: () {},
       );
       _layerPushed = true;
+      _openedAt = DateTime.now();
+      _falseVisibleStreak = 0;
       _startDaemonPoll();
     } else if (!open && _layerPushed) {
       _stopDaemonPoll();
       GamepadNavigationManager.popLayer(_layerId);
       _layerPushed = false;
+      _openedAt = null;
+      _falseVisibleStreak = 0;
+      _heldEditableFocus = null;
     }
   }
 
@@ -86,6 +146,13 @@ class _NeoOskHostState extends State<NeoOskHost> {
 
   Future<void> _pollDaemonVisible() async {
     if (!(_controller?.isOpen ?? false)) return;
+    // show IPC + layer-shell map can lag; don't treat early visible=false as hide.
+    final openedAt = _openedAt;
+    if (openedAt != null &&
+        DateTime.now().difference(openedAt) <
+            const Duration(milliseconds: 800)) {
+      return;
+    }
     try {
       final result = await Process.run(NeoOskController.binary, const [
         'status',
@@ -93,7 +160,14 @@ class _NeoOskHostState extends State<NeoOskHost> {
       if (result.exitCode != 0) return;
       final out = '${result.stdout}';
       if (out.contains('visible=false')) {
-        _controller?.syncClosedFromDaemon();
+        _falseVisibleStreak++;
+        // Require two consecutive polls so a transient status can't tear down.
+        if (_falseVisibleStreak >= 2) {
+          _falseVisibleStreak = 0;
+          _controller?.syncClosedFromDaemon();
+        }
+      } else {
+        _falseVisibleStreak = 0;
       }
     } catch (_) {
       // Daemon down / sock missing — leave local state; next show will refresh.

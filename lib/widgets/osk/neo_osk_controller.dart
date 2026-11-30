@@ -47,6 +47,20 @@ class NeoOskController extends ChangeNotifier {
     _ipcShow(brightness);
   }
 
+  /// Opens the system OSK for whatever [EditableText] currently has focus.
+  ///
+  /// Used by the Game Mode global focus watcher — text is injected via
+  /// gamescope IME / uinput into the focused field (no controller required).
+  void showForFocus({Brightness? brightness}) {
+    if (_open) {
+      _ipcShow(brightness);
+      return;
+    }
+    _open = true;
+    notifyListeners();
+    _ipcShow(brightness);
+  }
+
   /// Hides the board without invoking [onDone].
   void dismiss() {
     if (!_open && _target == null) return;
