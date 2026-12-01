@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neostation/l10n/app_locale.dart';
 import 'package:neostation/services/neoos_host_service.dart';
 import 'package:neostation/utils/adaptive_scroll.dart';
@@ -11,8 +11,8 @@ import 'settings_title.dart';
 import 'widgets/setting_row.dart';
 import 'widgets/settings_action_button.dart';
 
-/// NeoOS-only shell settings (SteamOS-shaped): network, power, remote, boot.
-/// Hidden when not running on NeoOS.
+/// NeoOS-only shell settings: network + remote.
+/// Session/power (Desktop, boot default, Restart, Shut down) live under Exit.
 class NeoOsSystemSettingsContent extends StatefulWidget {
   const NeoOsSystemSettingsContent({
     super.key,
@@ -28,26 +28,22 @@ class NeoOsSystemSettingsContent extends StatefulWidget {
       NeoOsSystemSettingsContentState();
 }
 
-class NeoOsSystemSettingsContentState extends State<NeoOsSystemSettingsContent> {
+class NeoOsSystemSettingsContentState
+    extends State<NeoOsSystemSettingsContent> {
   final _host = NeoOsHostService.instance;
   final _scroll = ScrollController();
   final _scroller = AdaptiveScroller();
-  final _keys = List.generate(16, (_) => GlobalKey());
+  final _keys = List.generate(8, (_) => GlobalKey());
 
   Map<String, dynamic>? _status;
   List<Map<String, dynamic>> _wifi = [];
-  String _bootSession = 'gamemode';
   String _statusLine = '';
 
   static const _iWifiRefresh = 0;
-  static const _iSwitchDesktop = 1;
-  static const _iBootSession = 2;
-  static const _iRemoteSsh = 3;
-  static const _iRemoteDesktop = 4;
-  static const _iTailscale = 5;
-  static const _iReboot = 6;
-  static const _iPowerOff = 7;
-  static const _count = 8;
+  static const _iRemoteSsh = 1;
+  static const _iRemoteDesktop = 2;
+  static const _iTailscale = 3;
+  static const _count = 4;
 
   @override
   void initState() {
@@ -72,22 +68,6 @@ class NeoOsSystemSettingsContentState extends State<NeoOsSystemSettingsContent> 
       await _reloadWifi();
       return;
     }
-    if (index == _iSwitchDesktop) {
-      await _host.switchSession('desktop');
-      if (!mounted) return;
-      setState(
-        () => _statusLine =
-            AppLocale.neoosSwitchDesktopQueued.getString(context),
-      );
-      return;
-    }
-    if (index == _iBootSession) {
-      final next = _bootSession == 'gamemode' ? 'desktop' : 'gamemode';
-      await _host.setDefaultSession(next);
-      if (!mounted) return;
-      setState(() => _bootSession = next);
-      return;
-    }
     if (index == _iRemoteSsh) {
       await _toggleRemote('remote_ssh');
       return;
@@ -98,25 +78,13 @@ class NeoOsSystemSettingsContentState extends State<NeoOsSystemSettingsContent> 
     }
     if (index == _iTailscale) {
       await _toggleRemote('tailscale');
-      return;
-    }
-    if (index == _iReboot) {
-      await _host.reboot();
-      return;
-    }
-    if (index == _iPowerOff) {
-      await _host.powerOff();
     }
   }
 
   Future<void> _reload() async {
     final status = await _host.getStatus();
     if (!mounted) return;
-    setState(() {
-      _status = status;
-      final boot = status?['default_session'];
-      if (boot is String && boot.isNotEmpty) _bootSession = boot;
-    });
+    setState(() => _status = status);
     await _reloadWifi();
   }
 
@@ -138,8 +106,9 @@ class NeoOsSystemSettingsContentState extends State<NeoOsSystemSettingsContent> 
     final next = !(cur[key] == true);
     final updated = await _host.setRemote({
       'remote_ssh': key == 'remote_ssh' ? next : cur['remote_ssh'] == true,
-      'remote_desktop':
-          key == 'remote_desktop' ? next : cur['remote_desktop'] == true,
+      'remote_desktop': key == 'remote_desktop'
+          ? next
+          : cur['remote_desktop'] == true,
       'tailscale': key == 'tailscale' ? next : cur['tailscale'] == true,
     });
     if (!mounted) return;
@@ -190,32 +159,6 @@ class NeoOsSystemSettingsContentState extends State<NeoOsSystemSettingsContent> 
               ),
               SizedBox(height: 8.r),
               SettingRow(
-                key: _keys[_iSwitchDesktop],
-                title: AppLocale.neoosSwitchDesktop.getString(context),
-                subtitle: AppLocale.neoosSwitchDesktopHint.getString(context),
-                focused: _focused(_iSwitchDesktop),
-                onTap: () => selectItem(_iSwitchDesktop),
-                trailing: SettingsActionButton(
-                  icon: Symbols.desktop_windows_rounded,
-                  selected: _focused(_iSwitchDesktop),
-                ),
-              ),
-              SizedBox(height: 8.r),
-              SettingRow(
-                key: _keys[_iBootSession],
-                title: AppLocale.neoosBootSession.getString(context),
-                subtitle: _bootSession == 'desktop'
-                    ? AppLocale.neoosBootDesktop.getString(context)
-                    : AppLocale.neoosBootGamemode.getString(context),
-                focused: _focused(_iBootSession),
-                onTap: () => selectItem(_iBootSession),
-                trailing: SettingsActionButton(
-                  icon: Symbols.restart_alt_rounded,
-                  selected: _focused(_iBootSession),
-                ),
-              ),
-              SizedBox(height: 8.r),
-              SettingRow(
                 key: _keys[_iRemoteSsh],
                 title: AppLocale.neoosRemoteSsh.getString(context),
                 subtitle: AppLocale.neoosRemoteOffDefault.getString(context),
@@ -248,31 +191,6 @@ class NeoOsSystemSettingsContentState extends State<NeoOsSystemSettingsContent> 
                 trailing: CustomToggleSwitch(
                   value: _remote('tailscale'),
                   onChanged: (_) => selectItem(_iTailscale),
-                ),
-              ),
-              SizedBox(height: 8.r),
-              SettingRow(
-                key: _keys[_iReboot],
-                title: AppLocale.neoosReboot.getString(context),
-                subtitle: AppLocale.neoosRebootHint.getString(context),
-                focused: _focused(_iReboot),
-                onTap: () => selectItem(_iReboot),
-                trailing: SettingsActionButton(
-                  icon: Symbols.restart_alt_rounded,
-                  selected: _focused(_iReboot),
-                ),
-              ),
-              SizedBox(height: 8.r),
-              SettingRow(
-                key: _keys[_iPowerOff],
-                title: AppLocale.neoosPowerOff.getString(context),
-                subtitle: AppLocale.neoosPowerOffHint.getString(context),
-                focused: _focused(_iPowerOff),
-                onTap: () => selectItem(_iPowerOff),
-                trailing: SettingsActionButton(
-                  icon: Symbols.power_settings_new_rounded,
-                  selected: _focused(_iPowerOff),
-                  isDestructive: true,
                 ),
               ),
             ],

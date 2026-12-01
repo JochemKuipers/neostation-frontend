@@ -243,7 +243,9 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
       SettingsMenuItem(
         title: '',
         localeKey: AppLocale.exit,
-        icon: Symbols.exit_to_app_rounded,
+        icon: _menuIncludesNeoOs
+            ? Symbols.power_settings_new_rounded
+            : Symbols.exit_to_app_rounded,
         isVisible: true,
       ),
     );
@@ -327,6 +329,8 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
       _themesSettingsKey.currentState?.scrollToIndex(_selectedContentIndex);
     } else if (selectedKey == AppLocale.systemArt) {
       _systemArtSettingsKey.currentState?.scrollToIndex(_selectedContentIndex);
+    } else if (selectedKey == AppLocale.exit) {
+      _exitSettingsKey.currentState?.scrollToIndex(_selectedContentIndex);
     }
   }
 
@@ -488,7 +492,8 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
     } else if (selectedKey == AppLocale.about) {
       return _aboutSettingsKey.currentState?.getItemCount() ?? 0;
     } else if (selectedKey == AppLocale.exit) {
-      return 1;
+      return _exitSettingsKey.currentState?.getItemCount() ??
+          (_menuIncludesNeoOs ? 4 : 1);
     } else {
       return 0;
     }
@@ -522,7 +527,7 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
     } else if (selectedKey == AppLocale.about) {
       _aboutSettingsKey.currentState?.selectItem(_selectedContentIndex);
     } else if (selectedKey == AppLocale.exit) {
-      _executeExit();
+      _exitSettingsKey.currentState?.selectItem(_selectedContentIndex);
     }
   }
 
@@ -771,6 +776,7 @@ class _NewSettingsScreenState extends State<NewSettingsScreen> {
         selectedContentIndex: _selectedContentIndex,
         onExitPressed: _executeExit,
         onCancel: _returnFocusToMenu,
+        shellMode: _menuIncludesNeoOs,
       );
     } else {
       return Center(
