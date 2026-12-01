@@ -1022,6 +1022,9 @@ mixin AppLocale {
   static const String neoosRebootHint = 'neoos_reboot_hint';
   static const String neoosPowerOff = 'neoos_power_off';
   static const String neoosPowerOffHint = 'neoos_power_off_hint';
+  static const String neoosPowerMenu = 'neoos_power_menu';
+  static const String neoosSleep = 'neoos_sleep';
+  static const String neoosSleepHint = 'neoos_sleep_hint';
   static const String letsGetSetup = 'lets_get_setup';
   static const String storagePermission = 'storage_permission';
   static const String storagePermissionDesc = 'storage_permission_desc';

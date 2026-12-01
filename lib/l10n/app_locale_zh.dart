@@ -972,6 +972,9 @@ const Map<String, dynamic> appLocaleZh = {
   AppLocale.neoosRebootHint: 'Reboot the handheld',
   AppLocale.neoosPowerOff: 'Shut down',
   AppLocale.neoosPowerOffHint: 'Power off the handheld',
+  AppLocale.neoosPowerMenu: 'Power',
+  AppLocale.neoosSleep: 'Sleep',
+  AppLocale.neoosSleepHint: 'Suspend the handheld',
   AppLocale.letsGetSetup: '让我们开始设置',
   AppLocale.storagePermission: '存储权限',
   AppLocale.storagePermissionDesc:

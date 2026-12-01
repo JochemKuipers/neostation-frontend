@@ -85,6 +85,8 @@ class NeoOsHostService {
 
   Future<Map<String, dynamic>?> powerOff() => _call('PowerOff');
 
+  Future<Map<String, dynamic>?> suspend() => _call('Suspend');
+
   Future<Map<String, dynamic>?> _call(
     String method, [
     Map<String, dynamic>? args,

@@ -39,6 +39,7 @@ import 'package:neostation/providers/system_background_provider.dart';
 import 'package:neostation/providers/neo_assets_provider.dart';
 import 'package:neostation/widgets/app_lifecycle_handler.dart';
 import 'package:neostation/widgets/back_swipe_zone.dart';
+import 'package:neostation/widgets/neoos_power_menu.dart';
 import 'package:neostation/widgets/osk/neo_osk_shell.dart';
 import 'package:neostation/services/startup_theme_cache.dart';
 import 'package:neostation/widgets/splash_status_layout.dart';
@@ -1277,6 +1278,7 @@ class _MyAppState extends State<MyApp> {
     // showing it fully-formed while the app is still cold-starting).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.sqliteConfigProvider.markAppReady();
+      NeoOsPowerMenu.start(rootNavigatorKey);
     });
   }
 
@@ -1287,6 +1289,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    NeoOsPowerMenu.stop();
     FlutterLocalization.instance.removeListener(_handleLocaleChanged);
     super.dispose();
   }
