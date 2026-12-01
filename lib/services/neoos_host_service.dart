@@ -70,6 +70,28 @@ class NeoOsHostService {
   Future<Map<String, dynamic>?> completeFirstboot() =>
       _call('CompleteFirstboot');
 
+  /// SD → internal install probe. `available: false` → OOBE skips the step.
+  Future<Map<String, dynamic>?> internalInstallDetect() =>
+      _call('InternalInstallDetect');
+
+  /// Destructive UFS install. UI must confirm; prefer carry none|minimal|full.
+  Future<Map<String, dynamic>?> internalInstallApply({
+    String preset = 'balanced',
+    String carry = 'none',
+    bool formatSd = false,
+    int? customAndroidGib,
+  }) => _call('InternalInstallApply', {
+    'preset': preset,
+    'carry': carry,
+    'format_sd': formatSd,
+    'custom_android_gib': ?customAndroidGib,
+  });
+
+  /// Wipe installer SD for game storage (only when not booted from that SD).
+  Future<Map<String, dynamic>?> formatSdDetect() => _call('FormatSdDetect');
+
+  Future<Map<String, dynamic>?> formatSdApply() => _call('FormatSdApply');
+
   Future<Map<String, dynamic>?> switchSession(String target) =>
       _call('SwitchSession', {'target': target});
 
@@ -97,10 +119,7 @@ class NeoOsHostService {
     return null;
   }
 
-  Future<dynamic> _callRaw(
-    String method, [
-    Map<String, dynamic>? args,
-  ]) async {
+  Future<dynamic> _callRaw(String method, [Map<String, dynamic>? args]) async {
     if (!Platform.isLinux) return null;
     try {
       final result = await Process.run(_bin, [
@@ -108,9 +127,7 @@ class NeoOsHostService {
         if (args != null) jsonEncode(args),
       ]);
       if (result.exitCode != 0 && (result.stdout as String).isEmpty) {
-        LoggerService.instance.w(
-          'neoos-host $method failed: ${result.stderr}',
-        );
+        LoggerService.instance.w('neoos-host $method failed: ${result.stderr}');
         return null;
       }
       final out = (result.stdout as String).trim();

@@ -35,6 +35,8 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     'updates',
     'tailscale',
     'storage',
+    // Skipped by default (A = Skip). Only offered when booted from SD.
+    'internal_install',
   ];
 
   final _host = NeoOsHostService.instance;
@@ -42,6 +44,16 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   bool _busy = false;
   String? _error;
   String _language = 'en';
+
+  /// null = still probing; false = hide/auto-skip; true = show offer.
+  bool? _internalAvailable;
+
+  /// offer | preset | carry | format_sd | running | done
+  String _internalPhase = 'offer';
+  String _internalPreset = 'balanced';
+  String _internalCarry = 'minimal';
+  bool _internalFormatSd = false;
+  String? _internalDoneMessage;
 
   final _wifiPassword = TextEditingController();
   final _userPassword = TextEditingController();
@@ -119,6 +131,9 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
       },
       onBack: () {
         if (_busy || _index <= 0) return;
+        if (_steps[_index] == 'internal_install' && _internalBackWithinStep()) {
+          return;
+        }
         setState(() {
           _index--;
           _error = null;
@@ -131,7 +146,10 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           _enterWifiStep();
           return;
         }
-        if (_steps[_index] == 'updates' || _steps[_index] == 'tailscale') {
+        if (_steps[_index] == 'updates' ||
+            _steps[_index] == 'tailscale' ||
+            (_steps[_index] == 'internal_install' &&
+                (_internalPhase == 'offer' || _internalPhase == 'format_sd'))) {
           _goNext();
         }
       },
@@ -274,7 +292,113 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         await _enterWifiStep();
       } else if (_steps[_index] == 'timezone') {
         await _ensureTimezones();
+      } else if (_steps[_index] == 'internal_install') {
+        await _enterInternalInstallStep();
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// B within the install sub-flow: format_sd→carry→preset→offer.
+  bool _internalBackWithinStep() {
+    switch (_internalPhase) {
+      case 'format_sd':
+        setState(() {
+          _internalPhase = 'carry';
+          _internalFormatSd = false;
+          _error = null;
+        });
+        return true;
+      case 'carry':
+        setState(() {
+          _internalPhase = 'preset';
+          _error = null;
+        });
+        return true;
+      case 'preset':
+        setState(() {
+          _internalPhase = 'offer';
+          _error = null;
+        });
+        return true;
+      case 'done':
+      case 'running':
+        return true; // stay put
+      default:
+        return false;
+    }
+  }
+
+  Future<void> _enterInternalInstallStep() async {
+    setState(() {
+      _internalPhase = 'offer';
+      _internalAvailable = null;
+      _internalDoneMessage = null;
+      _internalCarry = 'minimal';
+      _internalPreset = 'balanced';
+      _internalFormatSd = false;
+    });
+    final det = await _host.internalInstallDetect();
+    if (!mounted) return;
+    final available = det?['available'] == true;
+    setState(() => _internalAvailable = available);
+    if (!available) {
+      // Not on SD / too small / already internal → finish OOBE (last step).
+      final done = await _host.completeFirstboot();
+      if (!mounted) return;
+      if (done == null || done['ok'] != true) {
+        setState(() {
+          _error =
+              done?['error']?.toString() ??
+              AppLocale.osFirstbootCompleteFailed.getString(context);
+        });
+        return;
+      }
+      await widget.onComplete();
+    }
+  }
+
+  String _presetLabel(String preset) {
+    switch (preset) {
+      case 'keep_android_large':
+        return AppLocale.osFirstbootPresetKeepAndroid.getString(context);
+      case 'neoos_large':
+        return AppLocale.osFirstbootPresetNeoosLarge.getString(context);
+      case 'balanced':
+      default:
+        return AppLocale.osFirstbootPresetBalanced.getString(context);
+    }
+  }
+
+  Future<void> _runInternalInstall() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _internalPhase = 'running';
+    });
+    try {
+      final res = await _host.internalInstallApply(
+        preset: _internalPreset,
+        carry: _internalCarry,
+        formatSd: _internalFormatSd && _internalCarry != 'none',
+      );
+      if (!mounted) return;
+      if (res == null || res['ok'] != true) {
+        setState(() {
+          _error =
+              res?['error']?.toString() ??
+              AppLocale.osFirstbootInternalFailed.getString(context);
+          _internalPhase = _internalCarry != 'none' ? 'format_sd' : 'carry';
+        });
+        return;
+      }
+      setState(() {
+        _internalPhase = 'done';
+        _internalDoneMessage =
+            res['message']?.toString() ??
+            AppLocale.osFirstbootInternalDone.getString(context);
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -282,6 +406,36 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
 
   Future<bool> _applyCurrent() async {
     switch (_steps[_index]) {
+      case 'internal_install':
+        // A / Next = skip unless we finished install (then finish OOBE).
+        if (_internalPhase == 'done' || _internalAvailable == false) {
+          return true;
+        }
+        if (_internalPhase == 'offer') {
+          return true; // skip
+        }
+        if (_internalPhase == 'preset') {
+          setState(() => _internalPhase = 'carry');
+          return false; // stay on step
+        }
+        if (_internalPhase == 'carry') {
+          if (_internalCarry != 'none') {
+            setState(() {
+              _internalPhase = 'format_sd';
+              _internalFormatSd = false; // skip default
+            });
+            return false;
+          }
+          await _runInternalInstall();
+          return false;
+        }
+        if (_internalPhase == 'format_sd') {
+          // A = skip format (default); Install body button sets yes.
+          _internalFormatSd = false;
+          await _runInternalInstall();
+          return false;
+        }
+        return false;
       case 'language':
         await _host.applyLocale(_posixLocale(_language));
         return true;
@@ -494,8 +648,143 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           style: bodyStyle,
           textAlign: TextAlign.center,
         );
+      case 'internal_install':
+        return _internalInstallBody(titleStyle, bodyStyle, theme);
       default:
         return const SizedBox.shrink();
+    }
+  }
+
+  Widget _internalInstallBody(
+    TextStyle titleStyle,
+    TextStyle bodyStyle,
+    ThemeData theme,
+  ) {
+    if (_internalAvailable == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    switch (_internalPhase) {
+      case 'preset':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              AppLocale.osFirstbootInternalPreset.getString(context),
+              style: titleStyle,
+            ),
+            SizedBox(height: _u * 6),
+            Text(
+              AppLocale.osFirstbootInternalWarn.getString(context),
+              style: bodyStyle,
+            ),
+            SizedBox(height: _u * 8),
+            for (final p in const [
+              'keep_android_large',
+              'balanced',
+              'neoos_large',
+            ])
+              ListTile(
+                selected: _internalPreset == p,
+                title: Text(_presetLabel(p)),
+                onTap: () => setState(() => _internalPreset = p),
+              ),
+          ],
+        );
+      case 'carry':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              AppLocale.osFirstbootCarryTitle.getString(context),
+              style: titleStyle,
+            ),
+            SizedBox(height: _u * 8),
+            for (final e in [
+              ('none', AppLocale.osFirstbootCarryNone),
+              ('minimal', AppLocale.osFirstbootCarryMinimal),
+              ('full', AppLocale.osFirstbootCarryFull),
+            ])
+              ListTile(
+                selected: _internalCarry == e.$1,
+                title: Text(e.$2.getString(context)),
+                onTap: () => setState(() => _internalCarry = e.$1),
+              ),
+          ],
+        );
+      case 'format_sd':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              AppLocale.osFirstbootFormatSdTitle.getString(context),
+              style: titleStyle,
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: _u * 8),
+            Text(
+              AppLocale.osFirstbootFormatSdBody.getString(context),
+              style: bodyStyle,
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: _u * 12),
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() => _internalFormatSd = true);
+                      await _runInternalInstall();
+                    },
+              child: Text(AppLocale.osFirstbootFormatSdYes.getString(context)),
+            ),
+          ],
+        );
+      case 'running':
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(),
+            SizedBox(height: _u * 12),
+            Text(
+              AppLocale.osFirstbootInternalRunning.getString(context),
+              style: bodyStyle,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        );
+      case 'done':
+        return Text(
+          _internalDoneMessage ??
+              AppLocale.osFirstbootInternalDone.getString(context),
+          style: bodyStyle,
+          textAlign: TextAlign.center,
+        );
+      case 'offer':
+      default:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              AppLocale.osFirstbootInternalTitle.getString(context),
+              style: titleStyle,
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: _u * 8),
+            Text(
+              AppLocale.osFirstbootInternalBody.getString(context),
+              style: bodyStyle,
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: _u * 12),
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _internalPhase = 'preset'),
+              child: Text(
+                AppLocale.osFirstbootInternalInstall.getString(context),
+              ),
+            ),
+          ],
+        );
     }
   }
 
@@ -654,13 +943,27 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
 
   Widget _buildButtons(ThemeData theme) {
     final onWifi = _steps[_index] == 'wifi';
-    final primaryLabel = _index == 0
-        ? AppLocale.wizardStartSetup.getString(context)
-        : (onWifi && _keepCurrentWifi && _activeWifiSsid != null
-              ? AppLocale.next.getString(context)
-              : (_index >= _steps.length - 1
-                    ? AppLocale.confirm.getString(context)
-                    : AppLocale.next.getString(context)));
+    final onInternal = _steps[_index] == 'internal_install';
+    String primaryLabel;
+    if (_index == 0) {
+      primaryLabel = AppLocale.wizardStartSetup.getString(context);
+    } else if (onInternal && _internalPhase == 'offer') {
+      primaryLabel = AppLocale.osFirstbootInternalSkip.getString(context);
+    } else if (onInternal && _internalPhase == 'preset') {
+      primaryLabel = AppLocale.next.getString(context);
+    } else if (onInternal && _internalPhase == 'carry') {
+      primaryLabel = AppLocale.next.getString(context);
+    } else if (onInternal && _internalPhase == 'format_sd') {
+      primaryLabel = AppLocale.osFirstbootFormatSdSkip.getString(context);
+    } else if (onInternal && _internalPhase == 'done') {
+      primaryLabel = AppLocale.confirm.getString(context);
+    } else if (onWifi && _keepCurrentWifi && _activeWifiSsid != null) {
+      primaryLabel = AppLocale.next.getString(context);
+    } else if (_index >= _steps.length - 1) {
+      primaryLabel = AppLocale.confirm.getString(context);
+    } else {
+      primaryLabel = AppLocale.next.getString(context);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -686,6 +989,10 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
                   onTap: _busy
                       ? null
                       : () async {
+                          if (_steps[_index] == 'internal_install' &&
+                              _internalBackWithinStep()) {
+                            return;
+                          }
                           setState(() {
                             _index--;
                             _error = null;
@@ -709,6 +1016,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
             ),
           ],
         ),
+        // Internal offer: A is already Skip (Install is the outlined body button).
         if (_steps[_index] == 'updates' || _steps[_index] == 'tailscale')
           Padding(
             padding: EdgeInsets.only(top: _u * 8),

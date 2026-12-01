@@ -989,14 +989,40 @@ mixin AppLocale {
   static const String osFirstbootPickNetwork = 'os_firstboot_pick_network';
   static const String osFirstbootWifiFailed = 'os_firstboot_wifi_failed';
   static const String osFirstbootPasswordTitle = 'os_firstboot_password_title';
-  static const String osFirstbootPasswordConfirm = 'os_firstboot_password_confirm';
+  static const String osFirstbootPasswordConfirm =
+      'os_firstboot_password_confirm';
   static const String osFirstbootPasswordMismatch =
       'os_firstboot_password_mismatch';
-  static const String osFirstbootPasswordFailed = 'os_firstboot_password_failed';
+  static const String osFirstbootPasswordFailed =
+      'os_firstboot_password_failed';
   static const String osFirstbootUpdatesBody = 'os_firstboot_updates_body';
   static const String osFirstbootTailscaleBody = 'os_firstboot_tailscale_body';
   static const String osFirstbootStorageBody = 'os_firstboot_storage_body';
-  static const String osFirstbootCompleteFailed = 'os_firstboot_complete_failed';
+  static const String osFirstbootInternalTitle = 'os_firstboot_internal_title';
+  static const String osFirstbootInternalBody = 'os_firstboot_internal_body';
+  static const String osFirstbootInternalSkip = 'os_firstboot_internal_skip';
+  static const String osFirstbootInternalInstall =
+      'os_firstboot_internal_install';
+  static const String osFirstbootInternalPreset =
+      'os_firstboot_internal_preset';
+  static const String osFirstbootInternalWarn = 'os_firstboot_internal_warn';
+  static const String osFirstbootPresetKeepAndroid =
+      'os_firstboot_preset_keep_android';
+  static const String osFirstbootPresetBalanced =
+      'os_firstboot_preset_balanced';
+  static const String osFirstbootPresetNeoosLarge =
+      'os_firstboot_preset_neoos_large';
+  static const String osFirstbootCarryTitle = 'os_firstboot_carry_title';
+  static const String osFirstbootCarryNone = 'os_firstboot_carry_none';
+  static const String osFirstbootCarryMinimal = 'os_firstboot_carry_minimal';
+  static const String osFirstbootCarryFull = 'os_firstboot_carry_full';
+  static const String osFirstbootInternalRunning =
+      'os_firstboot_internal_running';
+  static const String osFirstbootInternalDone = 'os_firstboot_internal_done';
+  static const String osFirstbootInternalFailed =
+      'os_firstboot_internal_failed';
+  static const String osFirstbootCompleteFailed =
+      'os_firstboot_complete_failed';
   // NeoOS shell settings category (hidden off-NeoOS).
   static const String neoosSystem = 'neoos_system';
   static const String neoosSystemSubtitle = 'neoos_system_subtitle';
@@ -1018,6 +1044,19 @@ mixin AppLocale {
   static const String neoosTailscale = 'neoos_tailscale';
   static const String neoosRemoteOffDefault = 'neoos_remote_off_default';
   static const String neoosRemoteUpdated = 'neoos_remote_updated';
+  static const String neoosInternalInstall = 'neoos_internal_install';
+  static const String neoosInternalInstallHint = 'neoos_internal_install_hint';
+  static const String neoosInternalInstallConfirm =
+      'neoos_internal_install_confirm';
+  static const String osFirstbootFormatSdTitle = 'os_firstboot_format_sd_title';
+  static const String osFirstbootFormatSdBody = 'os_firstboot_format_sd_body';
+  static const String osFirstbootFormatSdYes = 'os_firstboot_format_sd_yes';
+  static const String osFirstbootFormatSdSkip = 'os_firstboot_format_sd_skip';
+  static const String neoosFormatSd = 'neoos_format_sd';
+  static const String neoosFormatSdHint = 'neoos_format_sd_hint';
+  static const String neoosFormatSdConfirm = 'neoos_format_sd_confirm';
+  static const String neoosFormatSdDone = 'neoos_format_sd_done';
+  static const String neoosFormatSdFailed = 'neoos_format_sd_failed';
   static const String neoosReboot = 'neoos_reboot';
   static const String neoosRebootHint = 'neoos_reboot_hint';
   static const String neoosPowerOff = 'neoos_power_off';

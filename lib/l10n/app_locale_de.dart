@@ -1046,6 +1046,26 @@ const Map<String, dynamic> appLocaleDe = {
   AppLocale.osFirstbootUpdatesBody: 'Checking for system updates. You can skip and update later.',
   AppLocale.osFirstbootTailscaleBody: 'Tailscale is optional and off by default. Skip unless you want remote access.',
   AppLocale.osFirstbootStorageBody: 'Tip: keep retro ROMs on the SD card and Windows game prefixes on internal storage. Change anytime in Settings.',
+  AppLocale.osFirstbootInternalTitle: 'Install to internal storage?',
+  AppLocale.osFirstbootInternalBody:
+      'Optional. NeoOS can move from this SD card onto internal storage alongside Android. You can skip and keep booting from SD.',
+  AppLocale.osFirstbootInternalSkip: 'Skip for now',
+  AppLocale.osFirstbootInternalInstall: 'Install…',
+  AppLocale.osFirstbootInternalPreset: 'How much space should Android keep?',
+  AppLocale.osFirstbootInternalWarn:
+      'Shrinking Android userdata factory-resets Android apps and data. OpenABL is not flashed.',
+  AppLocale.osFirstbootPresetKeepAndroid: 'Keep Android large',
+  AppLocale.osFirstbootPresetBalanced: 'Balanced',
+  AppLocale.osFirstbootPresetNeoosLarge: 'NeoOS large',
+  AppLocale.osFirstbootCarryTitle: 'Bring settings from this SD?',
+  AppLocale.osFirstbootCarryNone: 'Start fresh',
+  AppLocale.osFirstbootCarryMinimal:
+      'Minimal — NeoStation, Wi‑Fi, SSH keys (no games/ROMs)',
+  AppLocale.osFirstbootCarryFull: 'Full — home folder including games',
+  AppLocale.osFirstbootInternalRunning: 'Installing… do not power off',
+  AppLocale.osFirstbootInternalDone:
+      'Install finished. Power off, remove the SD card, then power on.',
+  AppLocale.osFirstbootInternalFailed: 'Internal install failed',
   AppLocale.osFirstbootCompleteFailed: 'Could not finish first-time setup',
   AppLocale.neoosSystem: 'NeoOS System',
   AppLocale.neoosSystemSubtitle: 'Handheld OS settings - network, session, remote, power',
@@ -1067,6 +1087,23 @@ const Map<String, dynamic> appLocaleDe = {
   AppLocale.neoosTailscale: 'Tailscale',
   AppLocale.neoosRemoteOffDefault: 'Off by default - enable only if you need it',
   AppLocale.neoosRemoteUpdated: 'Remote setting updated',
+  AppLocale.neoosInternalInstall: 'Install to internal storage',
+  AppLocale.neoosInternalInstallHint:
+      'Copy NeoOS from this SD onto UFS. Optional after first setup.',
+  AppLocale.neoosInternalInstallConfirm:
+      'Shrinks Android userdata and factory-resets Android apps/data. OpenABL is not flashed. Continue?',
+  AppLocale.osFirstbootFormatSdTitle: 'Format SD for game storage?',
+  AppLocale.osFirstbootFormatSdBody:
+      'After you boot from internal storage, NeoOS can wipe this installer SD and turn it into a single game/ROM volume (ext4, label NEOOS_GAMES). Skip to keep it as recovery.',
+  AppLocale.osFirstbootFormatSdYes: 'Yes, format after internal boot',
+  AppLocale.osFirstbootFormatSdSkip: 'Keep SD as recovery',
+  AppLocale.neoosFormatSd: 'Format SD for games',
+  AppLocale.neoosFormatSdHint:
+      'Wipe the SD card into one NEOOS_GAMES volume for ROMs and games',
+  AppLocale.neoosFormatSdConfirm:
+      'This erases the entire SD card. Only available when NeoOS is running from internal storage.',
+  AppLocale.neoosFormatSdDone: 'SD formatted for game storage',
+  AppLocale.neoosFormatSdFailed: 'Could not format SD',
   AppLocale.neoosReboot: 'Restart',
   AppLocale.neoosRebootHint: 'Reboot the handheld',
   AppLocale.neoosPowerOff: 'Shut down',
