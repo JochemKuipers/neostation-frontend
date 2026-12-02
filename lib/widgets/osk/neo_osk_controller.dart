@@ -68,10 +68,15 @@ class NeoOskController extends ChangeNotifier {
     _ipcRun(const ['hide']);
   }
 
-  /// Daemon closed itself (e.g. pad B) — drop local open state without IPC.
-  void syncClosedFromDaemon() {
+  /// Daemon closed itself (pad B / hide) — drop local open state without IPC.
+  ///
+  /// When [submit] is true (Enter / Start), run the attach-time [onDone] so
+  /// firstboot Wi‑Fi / password can advance without relying on KEY_ENTER.
+  void syncClosedFromDaemon({bool submit = false}) {
     if (!_open && _target == null) return;
+    final cb = submit ? _onDone : null;
     _clearOpen();
+    cb?.call();
   }
 
   void _clearOpen() {
@@ -105,6 +110,13 @@ class NeoOskController extends ChangeNotifier {
         : const ['show', 'light'];
   }
 
+  /// Daemon socket under $XDG_RUNTIME_DIR (session), not /run/neoos-osk.sock.
+  static List<String> _sockArgs() {
+    final runtime = Platform.environment['XDG_RUNTIME_DIR'];
+    if (runtime == null || runtime.isEmpty) return const [];
+    return ['--socket', '$runtime/neoos-osk.sock'];
+  }
+
   /// Prefer `show [theme]`; fall back for older neoos-osk CLIs that reject theme.
   ///
   /// Uses [Process.run] (not detached) so we can read [ProcessResult.exitCode].
@@ -112,16 +124,21 @@ class NeoOskController extends ChangeNotifier {
   static void _ipcShow(Brightness? brightness) {
     () async {
       try {
-        final first = await Process.run(binary, _showArgs(brightness));
+        final sock = _sockArgs();
+        final first = await Process.run(binary, [
+          ...sock,
+          ..._showArgs(brightness),
+        ]);
         if (first.exitCode == 0) return;
         if (brightness != null) {
           await Process.run(binary, [
+            ...sock,
             'set',
             'theme',
             brightness == Brightness.dark ? 'dark' : 'light',
           ]);
         }
-        await Process.run(binary, const ['show']);
+        await Process.run(binary, [...sock, 'show']);
       } catch (e) {
         debugPrint('neoos-osk show failed: $e');
       }
@@ -131,7 +148,7 @@ class NeoOskController extends ChangeNotifier {
   static void _ipcRun(List<String> args) {
     () async {
       try {
-        await Process.run(binary, args);
+        await Process.run(binary, [..._sockArgs(), ...args]);
       } catch (e) {
         debugPrint('neoos-osk ${args.join(' ')} failed: $e');
       }

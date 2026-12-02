@@ -92,6 +92,9 @@ class NeoOsHostService {
 
   Future<Map<String, dynamic>?> formatSdApply() => _call('FormatSdApply');
 
+  /// After SD→internal install: queue wipe for the next internal boot.
+  Future<Map<String, dynamic>?> formatSdQueue() => _call('FormatSdQueue');
+
   Future<Map<String, dynamic>?> switchSession(String target) =>
       _call('SwitchSession', {'target': target});
 
@@ -104,6 +107,9 @@ class NeoOsHostService {
       _call('SetRemote', flags);
 
   Future<Map<String, dynamic>?> reboot() => _call('Reboot');
+
+  /// Reboot into OpenABL / ABL (Qualcomm ``bootloader`` reboot reason).
+  Future<Map<String, dynamic>?> rebootBootloader() => _call('RebootBootloader');
 
   Future<Map<String, dynamic>?> powerOff() => _call('PowerOff');
 

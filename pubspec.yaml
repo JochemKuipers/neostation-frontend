@@ -15,7 +15,8 @@ workspace:
   - packages/gamepads_windows
   - packages/sub_screen
 
-version: 1.0.0-rc.2+3002
+# NeoOS fork stamp — About must not look like upstream stock rc.2.
+version: 0.1.0-neoos+3006
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

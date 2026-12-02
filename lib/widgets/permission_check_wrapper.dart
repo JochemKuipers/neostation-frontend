@@ -42,12 +42,22 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
 
   Future<void> _checkInitialSetup() async {
     try {
-      // NeoOS OS OOBE (SteamOS-shaped) before the app library wizard.
+      // NeoOS: one OOBE ([OsFirstbootWizard]). Never chain into [SetupWizard].
       final fb = await NeoOsHostService.instance.getFirstboot();
       if (fb != null && fb['needed'] == true) {
         _pushWizardActive(true);
         setState(() {
           _needsOsFirstboot = true;
+          _needsSetup = false;
+          _isChecking = false;
+        });
+        return;
+      }
+      if (fb != null) {
+        await _ensureAppSetupCompleted();
+        _pushWizardActive(false);
+        setState(() {
+          _needsOsFirstboot = false;
           _needsSetup = false;
           _isChecking = false;
         });
@@ -112,14 +122,39 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
     }
   }
 
+  /// Marks app [SetupWizard] complete without showing it (NeoOS path).
+  ///
+  /// ROM folders / art packs / ES-DE import stay available in Settings.
+  Future<void> _ensureAppSetupCompleted() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(setupCompletedKey) == true) return;
+      if (!mounted) return;
+      final configProvider = Provider.of<SqliteConfigProvider>(
+        context,
+        listen: false,
+      );
+      if (!configProvider.initialized) {
+        await configProvider.initialize();
+      }
+      if (!configProvider.config.setupCompleted) {
+        await configProvider.completeSetup();
+      }
+      await prefs.setBool(setupCompletedKey, true);
+    } catch (e) {
+      _log.w('Could not auto-complete app setup on NeoOS: $e');
+    }
+  }
+
   Future<void> _completeOsFirstboot() async {
     if (!mounted) return;
+    await _ensureAppSetupCompleted();
+    _pushWizardActive(false);
     setState(() {
       _needsOsFirstboot = false;
-      _isChecking = true;
+      _needsSetup = false;
+      _isChecking = false;
     });
-    // Re-enter the app setup check (ROM wizard) after OS OOBE.
-    await _checkInitialSetup();
   }
 
   /// Mirrors "the wizard is on screen" to the secondary display, which parks
@@ -179,7 +214,7 @@ class _PermissionCheckWrapperState extends State<PermissionCheckWrapper> {
     }
 
     if (_needsSetup) {
-      // Show configuration wizard
+      // Non-NeoOS builds only — NeoOS never reaches here.
       return SetupWizard(onComplete: _completeSetup);
     }
 

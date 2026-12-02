@@ -959,6 +959,11 @@ const Map<String, dynamic> appLocaleZhHant = {
   AppLocale.osFirstbootPresetKeepAndroid: 'Keep Android large',
   AppLocale.osFirstbootPresetBalanced: 'Balanced',
   AppLocale.osFirstbootPresetNeoosLarge: 'NeoOS large',
+  AppLocale.osFirstbootAndroidGib: 'Android {gib} GiB',
+  AppLocale.osFirstbootNeoosGib: 'NeoOS {gib} GiB',
+  AppLocale.osFirstbootDestroyAck:
+      'I AM SURE THIS WILL DESTROY ALL DATA',
+  AppLocale.osFirstbootInstallToInternal: 'INSTALL TO INTERNAL',
   AppLocale.osFirstbootCarryTitle: 'Bring settings from this SD?',
   AppLocale.osFirstbootCarryNone: 'Start fresh',
   AppLocale.osFirstbootCarryMinimal:
@@ -969,6 +974,15 @@ const Map<String, dynamic> appLocaleZhHant = {
       'Install finished. Power off, remove the SD card, then power on.',
   AppLocale.osFirstbootInternalFailed: 'Internal install failed',
   AppLocale.osFirstbootCompleteFailed: 'Could not finish first-time setup',
+  AppLocale.osFirstbootFormatSdAck:
+      'I understand this will erase the entire SD card',
+  AppLocale.osFirstbootFormatSdAction: 'FORMAT SD FOR GAMES',
+  AppLocale.osFirstbootOpenAblTitle: 'Boot from internal storage',
+  AppLocale.osFirstbootOpenAblBody:
+      'In OpenABL set Boot source to Internal or Auto, then Start.\n\n'
+      'Reboot to OpenABL below, or hold Volume Down at power-on if the menu does not appear.',
+  AppLocale.osFirstbootRebootOpenAbl: 'REBOOT TO OPENABL',
+  AppLocale.osFirstbootRebootNormal: 'Restart',
   AppLocale.neoosSystem: 'NeoOS System',
   AppLocale.neoosSystemSubtitle: 'Handheld OS settings - network, session, remote, power',
   AppLocale.neoosWifi: 'Wi-Fi',

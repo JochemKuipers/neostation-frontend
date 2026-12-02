@@ -14,7 +14,10 @@ import 'package:neostation/widgets/wizard_language_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:neostation/providers/sqlite_config_provider.dart';
 
-/// SteamOS-shaped **OS** firstboot for NeoOS. Runs before [SetupWizard].
+/// SteamOS-shaped firstboot OOBE for NeoOS (the only wizard on NeoOS images).
+///
+/// App library onboarding ([SetupWizard]) is skipped on NeoOS — ROM folders /
+/// art packs stay in Settings. Non-NeoOS builds still use [SetupWizard] alone.
 class OsFirstbootWizard extends StatefulWidget {
   const OsFirstbootWizard({super.key, required this.onComplete});
 
@@ -34,7 +37,6 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     'password',
     'updates',
     'tailscale',
-    'storage',
     // Skipped by default (A = Skip). Only offered when booted from SD.
     'internal_install',
   ];
@@ -45,19 +47,27 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   String? _error;
   String _language = 'en';
 
-  /// null = still probing; false = hide/auto-skip; true = show offer.
+  /// null = still probing; false = hide/auto-skip; true = show configure.
   bool? _internalAvailable;
 
-  /// offer | preset | carry | format_sd | running | done
-  String _internalPhase = 'offer';
-  String _internalPreset = 'balanced';
-  String _internalCarry = 'minimal';
-  bool _internalFormatSd = false;
+  /// configure | running | format_sd | done
+  String _internalPhase = 'configure';
+
+  /// fresh resize uses custom GiB; occupied replaces Linux only (no slider).
+  String _internalMode = 'fresh';
+  int _androidMinGib = 8;
+  int _androidMaxGib = 64;
+  int _androidGib = 32;
+  bool _destroyAck = false;
+  bool _formatSdAck = false;
   String? _internalDoneMessage;
 
   final _wifiPassword = TextEditingController();
+  final _wifiPasswordFocus = FocusNode();
   final _userPassword = TextEditingController();
+  final _userPasswordFocus = FocusNode();
   final _userPasswordConfirm = TextEditingController();
+  final _userPasswordConfirmFocus = FocusNode();
   final _timezoneFilter = TextEditingController();
   final _timezoneScroll = ScrollController();
   List<Map<String, dynamic>> _networks = [];
@@ -127,7 +137,13 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     _gamepadNav = GamepadNavigation(
       canHandleInput: () => !NeoOskController.isCapturingInput,
       onSelectItem: () {
-        if (!_busy) _goNext();
+        if (_busy) return;
+        // Password step: A on first field advances to confirm (not submit).
+        if (_steps[_index] == 'password' && _userPasswordFocus.hasFocus) {
+          _focusUserPasswordConfirm();
+          return;
+        }
+        _goNext();
       },
       onBack: () {
         if (_busy || _index <= 0) return;
@@ -139,6 +155,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           _error = null;
         });
         _host.setFirstbootStep(_steps[_index]);
+        if (_steps[_index] == 'password') _enterPasswordStep();
       },
       onWestButton: () {
         if (_busy) return;
@@ -149,7 +166,8 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         if (_steps[_index] == 'updates' ||
             _steps[_index] == 'tailscale' ||
             (_steps[_index] == 'internal_install' &&
-                (_internalPhase == 'offer' || _internalPhase == 'format_sd'))) {
+                (_internalPhase == 'configure' ||
+                    _internalPhase == 'format_sd'))) {
           _goNext();
         }
       },
@@ -194,7 +212,8 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
       final i = _selectedSsid == null ? -1 : ssids.indexOf(_selectedSsid!);
       final next = (i < 0 ? 0 : i) + (delta > 0 ? 1 : -1);
       if (next < 0 || next >= ssids.length) return;
-      _selectWifi(ssids[next]);
+      // D-pad only moves the highlight — A / tap confirms (opens password).
+      _highlightWifi(ssids[next]);
     }
   }
 
@@ -219,8 +238,11 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     _gamepadNav?.deactivate();
     _gamepadNav?.dispose();
     _wifiPassword.dispose();
+    _wifiPasswordFocus.dispose();
     _userPassword.dispose();
+    _userPasswordFocus.dispose();
     _userPasswordConfirm.dispose();
+    _userPasswordConfirmFocus.dispose();
     _timezoneFilter.dispose();
     _timezoneScroll.dispose();
     super.dispose();
@@ -229,7 +251,12 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   Future<void> _restore() async {
     final fb = await _host.getFirstboot();
     if (fb == null || !mounted) return;
-    final step = fb['step'] as String? ?? 'welcome';
+    var step = fb['step'] as String? ?? 'welcome';
+    // Removed tip step — resume past it onto internal install.
+    if (step == 'storage') step = 'internal_install';
+    // Host may still report the last applied step after install; never park
+    // on a finished marker that isn't in [_steps].
+    if (step == 'done') step = 'internal_install';
     final i = _steps.indexOf(step);
     if (i >= 0) setState(() => _index = i);
     if (_steps[_index] == 'timezone') {
@@ -237,6 +264,14 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     }
     if (_steps[_index] == 'wifi') {
       await _enterWifiStep();
+    }
+    if (_steps[_index] == 'password') {
+      _enterPasswordStep();
+    }
+    // Resume into install: detect / auto-complete. Without this call,
+    // [_internalAvailable] stays null → infinite spinner on step N of N.
+    if (_steps[_index] == 'internal_install') {
+      await _enterInternalInstallStep();
     }
   }
 
@@ -273,6 +308,9 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     });
     try {
       if (!await _applyCurrent()) return;
+      // Successful submit — hide OSK; next step re-opens if it needs a field.
+      NeoOskController.instance?.dismiss();
+      FocusManager.instance.primaryFocus?.unfocus();
       if (_index >= _steps.length - 1) {
         final done = await _host.completeFirstboot();
         if (done == null || done['ok'] != true) {
@@ -292,6 +330,8 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         await _enterWifiStep();
       } else if (_steps[_index] == 'timezone') {
         await _ensureTimezones();
+      } else if (_steps[_index] == 'password') {
+        _enterPasswordStep();
       } else if (_steps[_index] == 'internal_install') {
         await _enterInternalInstallStep();
       }
@@ -300,25 +340,13 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     }
   }
 
-  /// B within the install sub-flow: format_sd→carry→preset→offer.
+  /// B within the install sub-flow.
   bool _internalBackWithinStep() {
     switch (_internalPhase) {
       case 'format_sd':
         setState(() {
-          _internalPhase = 'carry';
-          _internalFormatSd = false;
-          _error = null;
-        });
-        return true;
-      case 'carry':
-        setState(() {
-          _internalPhase = 'preset';
-          _error = null;
-        });
-        return true;
-      case 'preset':
-        setState(() {
-          _internalPhase = 'offer';
+          _internalPhase = 'done';
+          _internalDoneMessage = null;
           _error = null;
         });
         return true;
@@ -332,19 +360,158 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
 
   Future<void> _enterInternalInstallStep() async {
     setState(() {
-      _internalPhase = 'offer';
+      _internalPhase = 'configure';
       _internalAvailable = null;
       _internalDoneMessage = null;
-      _internalCarry = 'minimal';
-      _internalPreset = 'balanced';
-      _internalFormatSd = false;
+      _destroyAck = false;
+      _formatSdAck = false;
+      _error = null;
     });
+    // Already on internal (or detect failed) → finish OOBE; never spin forever.
     final det = await _host.internalInstallDetect();
     if (!mounted) return;
     final available = det?['available'] == true;
-    setState(() => _internalAvailable = available);
     if (!available) {
-      // Not on SD / too small / already internal → finish OOBE (last step).
+      await _finishOsFirstbootFromInternalStep(
+        det?['reason']?.toString() ?? 'unavailable',
+      );
+      return;
+    }
+    final mode = '${det?['mode'] ?? 'fresh'}';
+    final minG = _asInt(det?['android_min_gib'], 8);
+    final maxG = _asInt(det?['android_max_gib'], minG);
+    final balanced = mode == 'fresh' && maxG > minG
+        ? ((minG + maxG) / 2).round().clamp(minG, maxG)
+        : minG;
+    setState(() {
+      _internalAvailable = true;
+      _internalMode = mode;
+      _androidMinGib = minG;
+      _androidMaxGib = maxG < minG ? minG : maxG;
+      _androidGib = balanced;
+      _internalPhase = 'configure';
+    });
+  }
+
+  /// Last OOBE step when install cannot run (already internal / not on SD).
+  Future<void> _finishOsFirstbootFromInternalStep(String _) async {
+    setState(() {
+      _internalAvailable = false;
+      _internalPhase = 'done';
+      _internalDoneMessage = null;
+      _busy = true;
+    });
+    final done = await _host.completeFirstboot();
+    if (!mounted) return;
+    if (done == null || done['ok'] != true) {
+      setState(() {
+        _busy = false;
+        _error =
+            done?['error']?.toString() ??
+            AppLocale.osFirstbootCompleteFailed.getString(context);
+      });
+      return;
+    }
+    await widget.onComplete();
+  }
+
+  static int _asInt(Object? v, int fallback) {
+    if (v is int) return v;
+    if (v is num) return v.round();
+    return int.tryParse('$v') ?? fallback;
+  }
+
+  int get _neoosGib {
+    if (_internalMode != 'fresh') return 0;
+    // Host enforces NeoOS floor; label is the shrink remainder vs max Android.
+    return (_androidMaxGib - _androidGib).clamp(0, _androidMaxGib);
+  }
+
+  void _snapAndroidPreset(String preset) {
+    final minG = _androidMinGib;
+    final maxG = _androidMaxGib;
+    setState(() {
+      switch (preset) {
+        case 'keep_android_large':
+          _androidGib = maxG;
+        case 'neoos_large':
+          _androidGib = minG;
+        case 'balanced':
+        default:
+          _androidGib = ((minG + maxG) / 2).round().clamp(minG, maxG);
+      }
+    });
+  }
+
+  Future<void> _runInternalInstall() async {
+    if (!_destroyAck) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _internalPhase = 'running';
+    });
+    try {
+      final res = await _host.internalInstallApply(
+        // ponytail: always custom+gib on fresh; occupied ignores size.
+        preset: _internalMode == 'fresh' ? 'custom' : 'balanced',
+        carry: 'minimal',
+        formatSd: false,
+        customAndroidGib: _internalMode == 'fresh' ? _androidGib : null,
+      );
+      if (!mounted) return;
+      if (res == null || res['ok'] != true) {
+        setState(() {
+          _error =
+              res?['error']?.toString() ??
+              AppLocale.osFirstbootInternalFailed.getString(context);
+          _internalPhase = 'configure';
+          _destroyAck = false;
+        });
+        return;
+      }
+      setState(() {
+        _internalPhase = 'format_sd';
+        _formatSdAck = false;
+        _error = null;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _queueFormatSd() async {
+    if (!_formatSdAck) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await _host.formatSdQueue();
+      if (!mounted) return;
+      if (res == null || res['ok'] != true) {
+        setState(() {
+          _error =
+              res?['error']?.toString() ??
+              AppLocale.neoosFormatSdFailed.getString(context);
+        });
+        return;
+      }
+      setState(() {
+        _internalPhase = 'done';
+        _internalDoneMessage = null;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Finish firstboot flag, then reboot (OpenABL menu or normal).
+  Future<void> _finishAndReboot({required bool bootloader}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
       final done = await _host.completeFirstboot();
       if (!mounted) return;
       if (done == null || done['ok'] != true) {
@@ -356,49 +523,18 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         return;
       }
       await widget.onComplete();
-    }
-  }
-
-  String _presetLabel(String preset) {
-    switch (preset) {
-      case 'keep_android_large':
-        return AppLocale.osFirstbootPresetKeepAndroid.getString(context);
-      case 'neoos_large':
-        return AppLocale.osFirstbootPresetNeoosLarge.getString(context);
-      case 'balanced':
-      default:
-        return AppLocale.osFirstbootPresetBalanced.getString(context);
-    }
-  }
-
-  Future<void> _runInternalInstall() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-      _internalPhase = 'running';
-    });
-    try {
-      final res = await _host.internalInstallApply(
-        preset: _internalPreset,
-        carry: _internalCarry,
-        formatSd: _internalFormatSd && _internalCarry != 'none',
-      );
+      final r = bootloader
+          ? await _host.rebootBootloader()
+          : await _host.reboot();
       if (!mounted) return;
-      if (res == null || res['ok'] != true) {
+      if (r == null || r['ok'] != true) {
         setState(() {
           _error =
-              res?['error']?.toString() ??
-              AppLocale.osFirstbootInternalFailed.getString(context);
-          _internalPhase = _internalCarry != 'none' ? 'format_sd' : 'carry';
+              r?['stderr']?.toString() ??
+              r?['hint']?.toString() ??
+              AppLocale.osFirstbootCompleteFailed.getString(context);
         });
-        return;
       }
-      setState(() {
-        _internalPhase = 'done';
-        _internalDoneMessage =
-            res['message']?.toString() ??
-            AppLocale.osFirstbootInternalDone.getString(context);
-      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -407,32 +543,18 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
   Future<bool> _applyCurrent() async {
     switch (_steps[_index]) {
       case 'internal_install':
-        // A / Next = skip unless we finished install (then finish OOBE).
+        // A / Next = skip configure / skip format; Confirm finishes OOBE.
         if (_internalPhase == 'done' || _internalAvailable == false) {
           return true;
         }
-        if (_internalPhase == 'offer') {
-          return true; // skip
-        }
-        if (_internalPhase == 'preset') {
-          setState(() => _internalPhase = 'carry');
-          return false; // stay on step
-        }
-        if (_internalPhase == 'carry') {
-          if (_internalCarry != 'none') {
-            setState(() {
-              _internalPhase = 'format_sd';
-              _internalFormatSd = false; // skip default
-            });
-            return false;
-          }
-          await _runInternalInstall();
-          return false;
+        if (_internalPhase == 'configure') {
+          return true; // skip install
         }
         if (_internalPhase == 'format_sd') {
-          // A = skip format (default); Install body button sets yes.
-          _internalFormatSd = false;
-          await _runInternalInstall();
+          setState(() {
+            _internalPhase = 'done';
+            _internalDoneMessage = null;
+          });
           return false;
         }
         return false;
@@ -443,35 +565,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         await _host.applyTimezone(_timezone);
         return true;
       case 'wifi':
-        if (_keepCurrentWifi &&
-            _activeWifiSsid != null &&
-            (_selectedSsid == null || _selectedSsid == _activeWifiSsid)) {
-          return true;
-        }
-        if (_selectedSsid == null) {
-          setState(
-            () => _error = AppLocale.osFirstbootPickNetwork.getString(context),
-          );
-          return false;
-        }
-        final needsPass = _networkNeedsPassword(_selectedSsid!);
-        if (needsPass && _wifiPassword.text.isEmpty) {
-          setState(() => _error = AppLocale.password.getString(context));
-          return false;
-        }
-        final r = await _host.connectWifi(
-          _selectedSsid!,
-          needsPass ? _wifiPassword.text : '',
-        );
-        if (r?['ok'] != true) {
-          setState(() {
-            _error = (r?['stderr'] as String?)?.isNotEmpty == true
-                ? r!['stderr'] as String
-                : AppLocale.osFirstbootWifiFailed.getString(context);
-          });
-          return false;
-        }
-        return true;
+        return _connectSelectedWifi();
       case 'password':
         if (_userPassword.text.isEmpty ||
             _userPassword.text != _userPasswordConfirm.text) {
@@ -517,13 +611,111 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     return true;
   }
 
-  void _selectWifi(String ssid) {
+  /// Move highlight only (D-pad). Does not open the password field.
+  void _highlightWifi(String ssid) {
+    if (ssid == _selectedSsid) return;
     setState(() {
       _selectedSsid = ssid;
       _keepCurrentWifi = ssid == _activeWifiSsid;
       _error = null;
       if (!_keepCurrentWifi) _wifiPassword.clear();
     });
+  }
+
+  /// Confirm SSID (A / list tap): open password when needed.
+  void _confirmWifi(String ssid) {
+    final same = ssid == _selectedSsid;
+    setState(() {
+      _selectedSsid = ssid;
+      _keepCurrentWifi = ssid == _activeWifiSsid;
+      _error = null;
+      if (!same && !_keepCurrentWifi) _wifiPassword.clear();
+    });
+    if (!_keepCurrentWifi && _networkNeedsPassword(ssid)) {
+      _focusWifiPassword();
+    }
+  }
+
+  /// Focus password + open OSK. Enter / OSK done retries via [_goNext].
+  void _focusWifiPassword() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      NeoOskController.instance?.attach(
+        _wifiPassword,
+        onDone: () {
+          if (!_busy) _goNext();
+        },
+        brightness: Theme.of(context).brightness,
+      );
+      _wifiPasswordFocus.requestFocus();
+    });
+  }
+
+  /// Auto-focus the password field when landing on the password step.
+  void _enterPasswordStep() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusUserPassword();
+    });
+  }
+
+  void _focusUserPassword() {
+    NeoOskController.instance?.attach(
+      _userPassword,
+      onDone: () {
+        if (!_busy) _focusUserPasswordConfirm();
+      },
+      brightness: Theme.of(context).brightness,
+    );
+    _userPasswordFocus.requestFocus();
+  }
+
+  void _focusUserPasswordConfirm() {
+    NeoOskController.instance?.attach(
+      _userPasswordConfirm,
+      onDone: () {
+        if (!_busy) _goNext();
+      },
+      brightness: Theme.of(context).brightness,
+    );
+    _userPasswordConfirmFocus.requestFocus();
+  }
+
+  /// Connect (or prompt for password). Failed password stays on the step so
+  /// the user can edit and retry. Success advances via [_goNext].
+  Future<bool> _connectSelectedWifi() async {
+    if (_keepCurrentWifi &&
+        _activeWifiSsid != null &&
+        (_selectedSsid == null || _selectedSsid == _activeWifiSsid)) {
+      return true;
+    }
+    if (_selectedSsid == null) {
+      setState(
+        () => _error = AppLocale.osFirstbootPickNetwork.getString(context),
+      );
+      return false;
+    }
+    final needsPass = _networkNeedsPassword(_selectedSsid!);
+    if (needsPass && _wifiPassword.text.isEmpty) {
+      setState(() => _error = null);
+      _focusWifiPassword();
+      return false;
+    }
+    final r = await _host.connectWifi(
+      _selectedSsid!,
+      needsPass ? _wifiPassword.text : '',
+    );
+    if (r?['ok'] != true) {
+      setState(() {
+        _error = (r?['stderr'] as String?)?.isNotEmpty == true
+            ? r!['stderr'] as String
+            : AppLocale.osFirstbootWifiFailed.getString(context);
+      });
+      if (needsPass) _focusWifiPassword();
+      return false;
+    }
+    NeoOskController.instance?.dismiss();
+    return true;
   }
 
   /// Best-effort POSIX locale for localectl from NeoStation language codes.
@@ -613,7 +805,12 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
             SizedBox(height: _u * 16),
             TextField(
               controller: _userPassword,
+              focusNode: _userPasswordFocus,
               obscureText: true,
+              autofocus: true,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusUserPasswordConfirm(),
+              onTap: _focusUserPassword,
               decoration: InputDecoration(
                 labelText: AppLocale.password.getString(context),
               ),
@@ -621,7 +818,13 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
             SizedBox(height: _u * 8),
             TextField(
               controller: _userPasswordConfirm,
+              focusNode: _userPasswordConfirmFocus,
               obscureText: true,
+              textInputAction: TextInputAction.go,
+              onSubmitted: (_) {
+                if (!_busy) _goNext();
+              },
+              onTap: _focusUserPasswordConfirm,
               decoration: InputDecoration(
                 labelText: AppLocale.osFirstbootPasswordConfirm.getString(
                   context,
@@ -642,12 +845,6 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           style: bodyStyle,
           textAlign: TextAlign.center,
         );
-      case 'storage':
-        return Text(
-          AppLocale.osFirstbootStorageBody.getString(context),
-          style: bodyStyle,
-          textAlign: TextAlign.center,
-        );
       case 'internal_install':
         return _internalInstallBody(titleStyle, bodyStyle, theme);
       default:
@@ -664,80 +861,10 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
       return const Center(child: CircularProgressIndicator());
     }
     switch (_internalPhase) {
-      case 'preset':
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              AppLocale.osFirstbootInternalPreset.getString(context),
-              style: titleStyle,
-            ),
-            SizedBox(height: _u * 6),
-            Text(
-              AppLocale.osFirstbootInternalWarn.getString(context),
-              style: bodyStyle,
-            ),
-            SizedBox(height: _u * 8),
-            for (final p in const [
-              'keep_android_large',
-              'balanced',
-              'neoos_large',
-            ])
-              ListTile(
-                selected: _internalPreset == p,
-                title: Text(_presetLabel(p)),
-                onTap: () => setState(() => _internalPreset = p),
-              ),
-          ],
-        );
-      case 'carry':
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              AppLocale.osFirstbootCarryTitle.getString(context),
-              style: titleStyle,
-            ),
-            SizedBox(height: _u * 8),
-            for (final e in [
-              ('none', AppLocale.osFirstbootCarryNone),
-              ('minimal', AppLocale.osFirstbootCarryMinimal),
-              ('full', AppLocale.osFirstbootCarryFull),
-            ])
-              ListTile(
-                selected: _internalCarry == e.$1,
-                title: Text(e.$2.getString(context)),
-                onTap: () => setState(() => _internalCarry = e.$1),
-              ),
-          ],
-        );
+      case 'configure':
+        return _internalConfigureBody(titleStyle, bodyStyle, theme);
       case 'format_sd':
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              AppLocale.osFirstbootFormatSdTitle.getString(context),
-              style: titleStyle,
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: _u * 8),
-            Text(
-              AppLocale.osFirstbootFormatSdBody.getString(context),
-              style: bodyStyle,
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: _u * 12),
-            OutlinedButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      setState(() => _internalFormatSd = true);
-                      await _runInternalInstall();
-                    },
-              child: Text(AppLocale.osFirstbootFormatSdYes.getString(context)),
-            ),
-          ],
-        );
+        return _internalFormatSdBody(titleStyle, bodyStyle, theme);
       case 'running':
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -752,40 +879,267 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           ],
         );
       case 'done':
-        return Text(
-          _internalDoneMessage ??
-              AppLocale.osFirstbootInternalDone.getString(context),
-          style: bodyStyle,
-          textAlign: TextAlign.center,
-        );
-      case 'offer':
+        return _internalDoneBody(titleStyle, bodyStyle, theme);
       default:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              AppLocale.osFirstbootInternalTitle.getString(context),
-              style: titleStyle,
-              textAlign: TextAlign.center,
-            ),
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _internalDoneBody(
+    TextStyle titleStyle,
+    TextStyle bodyStyle,
+    ThemeData theme,
+  ) {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            AppLocale.osFirstbootOpenAblTitle.getString(context),
+            style: titleStyle,
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: _u * 10),
+          Text(
+            AppLocale.osFirstbootOpenAblBody.getString(context),
+            style: bodyStyle,
+            textAlign: TextAlign.center,
+          ),
+          if (_internalDoneMessage != null) ...[
             SizedBox(height: _u * 8),
             Text(
-              AppLocale.osFirstbootInternalBody.getString(context),
+              _internalDoneMessage!,
               style: bodyStyle,
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: _u * 12),
-            OutlinedButton(
+          ],
+          SizedBox(height: _u * 20),
+          SizedBox(
+            height: _u * 52,
+            child: FilledButton(
               onPressed: _busy
                   ? null
-                  : () => setState(() => _internalPhase = 'preset'),
+                  : () => _finishAndReboot(bootloader: true),
+              style: FilledButton.styleFrom(
+                textStyle: TextStyle(
+                  fontSize: WizardFrame.fontOf(context, 18),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
               child: Text(
-                AppLocale.osFirstbootInternalInstall.getString(context),
+                AppLocale.osFirstbootRebootOpenAbl.getString(context),
               ),
             ),
+          ),
+          SizedBox(height: _u * 10),
+          SizedBox(
+            height: _u * 48,
+            child: OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => _finishAndReboot(bootloader: false),
+              style: OutlinedButton.styleFrom(
+                textStyle: TextStyle(
+                  fontSize: WizardFrame.fontOf(context, 16),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: Text(AppLocale.osFirstbootRebootNormal.getString(context)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _internalConfigureBody(
+    TextStyle titleStyle,
+    TextStyle bodyStyle,
+    ThemeData theme,
+  ) {
+    final showSlider =
+        _internalMode == 'fresh' && _androidMaxGib > _androidMinGib;
+    final androidLabel = AppLocale.osFirstbootAndroidGib
+        .getString(context)
+        .replaceAll('{gib}', '$_androidGib');
+    final neoosLabel = AppLocale.osFirstbootNeoosGib
+        .getString(context)
+        .replaceAll('{gib}', '$_neoosGib');
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            AppLocale.osFirstbootInternalTitle.getString(context),
+            style: titleStyle,
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: _u * 8),
+          Text(
+            AppLocale.osFirstbootInternalBody.getString(context),
+            style: bodyStyle,
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: _u * 6),
+          Text(
+            AppLocale.osFirstbootInternalWarn.getString(context),
+            style: bodyStyle.copyWith(color: theme.colorScheme.error),
+            textAlign: TextAlign.center,
+          ),
+          if (showSlider) ...[
+            SizedBox(height: _u * 16),
+            Text(
+              AppLocale.osFirstbootInternalPreset.getString(context),
+              style: titleStyle.copyWith(
+                fontSize: WizardFrame.fontOf(context, 16),
+              ),
+            ),
+            SizedBox(height: _u * 8),
+            Text(
+              '$androidLabel  ·  $neoosLabel',
+              style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
+            ),
+            Slider(
+              value: _androidGib.toDouble(),
+              min: _androidMinGib.toDouble(),
+              max: _androidMaxGib.toDouble(),
+              divisions: (_androidMaxGib - _androidMinGib).clamp(1, 256),
+              label: '$_androidGib GiB',
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() => _androidGib = v.round()),
+            ),
+            Wrap(
+              spacing: _u * 8,
+              runSpacing: _u * 6,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final e in [
+                  ('neoos_large', AppLocale.osFirstbootPresetNeoosLarge),
+                  ('balanced', AppLocale.osFirstbootPresetBalanced),
+                  (
+                    'keep_android_large',
+                    AppLocale.osFirstbootPresetKeepAndroid,
+                  ),
+                ])
+                  ChoiceChip(
+                    label: Text(e.$2.getString(context)),
+                    selected: _androidGib == _presetGib(e.$1),
+                    onSelected: _busy ? null : (_) => _snapAndroidPreset(e.$1),
+                  ),
+              ],
+            ),
           ],
-        );
+          SizedBox(height: _u * 16),
+          CheckboxListTile(
+            value: _destroyAck,
+            onChanged: _busy
+                ? null
+                : (v) => setState(() => _destroyAck = v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              AppLocale.osFirstbootDestroyAck.getString(context),
+              style: TextStyle(
+                fontSize: WizardFrame.fontOf(context, 14),
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+          SizedBox(height: _u * 12),
+          SizedBox(
+            height: _u * 52,
+            child: FilledButton(
+              onPressed: (_busy || !_destroyAck) ? null : _runInternalInstall,
+              style: FilledButton.styleFrom(
+                textStyle: TextStyle(
+                  fontSize: WizardFrame.fontOf(context, 18),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              child: Text(
+                AppLocale.osFirstbootInstallToInternal.getString(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  int _presetGib(String preset) {
+    final minG = _androidMinGib;
+    final maxG = _androidMaxGib;
+    switch (preset) {
+      case 'keep_android_large':
+        return maxG;
+      case 'neoos_large':
+        return minG;
+      case 'balanced':
+      default:
+        return ((minG + maxG) / 2).round().clamp(minG, maxG);
     }
+  }
+
+  Widget _internalFormatSdBody(
+    TextStyle titleStyle,
+    TextStyle bodyStyle,
+    ThemeData theme,
+  ) {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            AppLocale.osFirstbootFormatSdTitle.getString(context),
+            style: titleStyle,
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: _u * 8),
+          Text(
+            AppLocale.osFirstbootFormatSdBody.getString(context),
+            style: bodyStyle,
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: _u * 16),
+          CheckboxListTile(
+            value: _formatSdAck,
+            onChanged: _busy
+                ? null
+                : (v) => setState(() => _formatSdAck = v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              AppLocale.osFirstbootFormatSdAck.getString(context),
+              style: TextStyle(
+                fontSize: WizardFrame.fontOf(context, 14),
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+          SizedBox(height: _u * 12),
+          SizedBox(
+            height: _u * 52,
+            child: FilledButton(
+              onPressed: (_busy || !_formatSdAck) ? null : _queueFormatSd,
+              style: FilledButton.styleFrom(
+                textStyle: TextStyle(
+                  fontSize: WizardFrame.fontOf(context, 18),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              child: Text(
+                AppLocale.osFirstbootFormatSdAction.getString(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _wifiPicker(
@@ -861,7 +1215,7 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
                                 color: theme.colorScheme.primary,
                               )
                             : null,
-                        onTap: () => _selectWifi(ssid),
+                        onTap: () => _confirmWifi(ssid),
                       );
                     },
                   ),
@@ -871,7 +1225,13 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
           SizedBox(height: _u * 6),
           TextField(
             controller: _wifiPassword,
+            focusNode: _wifiPasswordFocus,
             obscureText: true,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) {
+              if (!_busy) _goNext();
+            },
+            onTap: _focusWifiPassword,
             decoration: InputDecoration(
               labelText: AppLocale.password.getString(context),
               border: const OutlineInputBorder(),
@@ -947,14 +1307,12 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
     String primaryLabel;
     if (_index == 0) {
       primaryLabel = AppLocale.wizardStartSetup.getString(context);
-    } else if (onInternal && _internalPhase == 'offer') {
+    } else if (onInternal && _internalPhase == 'configure') {
       primaryLabel = AppLocale.osFirstbootInternalSkip.getString(context);
-    } else if (onInternal && _internalPhase == 'preset') {
-      primaryLabel = AppLocale.next.getString(context);
-    } else if (onInternal && _internalPhase == 'carry') {
-      primaryLabel = AppLocale.next.getString(context);
     } else if (onInternal && _internalPhase == 'format_sd') {
       primaryLabel = AppLocale.osFirstbootFormatSdSkip.getString(context);
+    } else if (onInternal && _internalPhase == 'running') {
+      primaryLabel = AppLocale.osFirstbootInternalRunning.getString(context);
     } else if (onInternal && _internalPhase == 'done') {
       primaryLabel = AppLocale.confirm.getString(context);
     } else if (onWifi && _keepCurrentWifi && _activeWifiSsid != null) {
@@ -998,6 +1356,9 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
                             _error = null;
                           });
                           await _host.setFirstbootStep(_steps[_index]);
+                          if (_steps[_index] == 'password') {
+                            _enterPasswordStep();
+                          }
                         },
                   backgroundColor: theme.colorScheme.tertiaryFixed,
                   textColor: theme.colorScheme.onTertiaryFixed,
@@ -1019,10 +1380,24 @@ class _OsFirstbootWizardState extends State<OsFirstbootWizard> {
         // Internal offer: A is already Skip (Install is the outlined body button).
         if (_steps[_index] == 'updates' || _steps[_index] == 'tailscale')
           Padding(
-            padding: EdgeInsets.only(top: _u * 8),
-            child: TextButton(
-              onPressed: _busy ? null : _goNext,
-              child: Text(AppLocale.skipForNow.getString(context)),
+            padding: EdgeInsets.only(top: _u * 10),
+            child: SizedBox(
+              height: _u * 48,
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  textStyle: TextStyle(
+                    fontSize: WizardFrame.fontOf(context, 18),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    vertical: _u * 12,
+                    horizontal: _u * 16,
+                  ),
+                ),
+                onPressed: _busy ? null : _goNext,
+                child: Text(AppLocale.skipForNow.getString(context)),
+              ),
             ),
           ),
       ],

@@ -164,7 +164,9 @@ class _NeoOskHostState extends State<NeoOskHost> {
         // Require two consecutive polls so a transient status can't tear down.
         if (_falseVisibleStreak >= 2) {
           _falseVisibleStreak = 0;
-          _controller?.syncClosedFromDaemon();
+          // Enter/Start sets close=enter so firstboot onDone can submit.
+          final submit = out.contains('close=enter');
+          _controller?.syncClosedFromDaemon(submit: submit);
         }
       } else {
         _falseVisibleStreak = 0;

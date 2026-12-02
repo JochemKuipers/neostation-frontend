@@ -1012,6 +1012,11 @@ mixin AppLocale {
       'os_firstboot_preset_balanced';
   static const String osFirstbootPresetNeoosLarge =
       'os_firstboot_preset_neoos_large';
+  static const String osFirstbootAndroidGib = 'os_firstboot_android_gib';
+  static const String osFirstbootNeoosGib = 'os_firstboot_neoos_gib';
+  static const String osFirstbootDestroyAck = 'os_firstboot_destroy_ack';
+  static const String osFirstbootInstallToInternal =
+      'os_firstboot_install_to_internal';
   static const String osFirstbootCarryTitle = 'os_firstboot_carry_title';
   static const String osFirstbootCarryNone = 'os_firstboot_carry_none';
   static const String osFirstbootCarryMinimal = 'os_firstboot_carry_minimal';
@@ -1023,6 +1028,13 @@ mixin AppLocale {
       'os_firstboot_internal_failed';
   static const String osFirstbootCompleteFailed =
       'os_firstboot_complete_failed';
+  static const String osFirstbootFormatSdAck = 'os_firstboot_format_sd_ack';
+  static const String osFirstbootFormatSdAction =
+      'os_firstboot_format_sd_action';
+  static const String osFirstbootOpenAblTitle = 'os_firstboot_openabl_title';
+  static const String osFirstbootOpenAblBody = 'os_firstboot_openabl_body';
+  static const String osFirstbootRebootOpenAbl = 'os_firstboot_reboot_openabl';
+  static const String osFirstbootRebootNormal = 'os_firstboot_reboot_normal';
   // NeoOS shell settings category (hidden off-NeoOS).
   static const String neoosSystem = 'neoos_system';
   static const String neoosSystemSubtitle = 'neoos_system_subtitle';
